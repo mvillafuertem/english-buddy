@@ -1,0 +1,43 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/eb-domain",
+    "crates/eb-text",
+    "crates/eb-providers",
+    "crates/eb-learning",
+    "crates/eb-storage",
+    "crates/eb-core",
+    "apps/ebuddy",
+]
+
+[workspace.package]
+version = "0.1.2"
+edition = "2024"
+rust-version = "1.89"
+license = "MIT OR Apache-2.0"
+publish = false
+repository = "https://github.com/mvillafuertem/english-buddy"
+
+[workspace.dependencies]
+eb-domain = { path = "crates/eb-domain" }
+eb-text = { path = "crates/eb-text" }
+eb-providers = { path = "crates/eb-providers" }
+eb-learning = { path = "crates/eb-learning" }
+eb-storage = { path = "crates/eb-storage" }
+eb-core = { path = "crates/eb-core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+ureq = { version = "3", default-features = false, features = ["rustls", "json"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
+clap = { version = "4", features = ["derive", "env"] }
+tempfile = "3"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+

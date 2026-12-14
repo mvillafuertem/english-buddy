@@ -1,0 +1,14 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "<POC_DIR>/hook.sh rewrite-fields"
+          }
+        ]
+      }
+    ]
+  }
+}

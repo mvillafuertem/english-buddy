@@ -1,0 +1,176 @@
+{
+  "comment": "Unbenchmarked expectations, not measurements. English Buddy has not evaluated any provider; update these rows only from a recorded evaluation.",
+  "local_variant_rules": [
+    "en"
+  ],
+  "unknown_language_note": "not assessed; quality unknown",
+  "providers": [
+    {
+      "provider": "host",
+      "notes": "not benchmarked by English Buddy; based on general vendor guidance (Claude via the Claude Code session)",
+      "tiers": [
+        {
+          "languages": [
+            "en",
+            "es",
+            "fr",
+            "de",
+            "pt",
+            "it"
+          ],
+          "translation": "high",
+          "correction": "high",
+          "explanation": "high"
+        },
+        {
+          "languages": [
+            "ja",
+            "zh",
+            "ko"
+          ],
+          "translation": "high",
+          "correction": "medium",
+          "explanation": "high"
+        },
+        {
+          "languages": [
+            "nl",
+            "ca",
+            "ru",
+            "ar",
+            "hi",
+            "pl",
+            "sv",
+            "tr",
+            "el",
+            "he",
+            "uk"
+          ],
+          "translation": "medium",
+          "correction": "low",
+          "explanation": "medium"
+        }
+      ]
+    },
+    {
+      "provider": "anthropic",
+      "notes": "not benchmarked by English Buddy; based on general vendor guidance (Claude via the Anthropic API)",
+      "tiers": [
+        {
+          "languages": [
+            "en",
+            "es",
+            "fr",
+            "de",
+            "pt",
+            "it"
+          ],
+          "translation": "high",
+          "correction": "high",
+          "explanation": "high"
+        },
+        {
+          "languages": [
+            "ja",
+            "zh",
+            "ko"
+          ],
+          "translation": "high",
+          "correction": "medium",
+          "explanation": "high"
+        },
+        {
+          "languages": [
+            "nl",
+            "ca",
+            "ru",
+            "ar",
+            "hi",
+            "pl",
+            "sv",
+            "tr",
+            "el",
+            "he",
+            "uk"
+          ],
+          "translation": "medium",
+          "correction": "low",
+          "explanation": "medium"
+        }
+      ]
+    },
+    {
+      "provider": "openai_compatible",
+      "notes": "depends entirely on the local model; assume Low until evaluated. Offline only when base_url is a loopback host (the default is Ollama on 127.0.0.1:11434)",
+      "tiers": [
+        {
+          "languages": [
+            "en",
+            "es",
+            "fr",
+            "de",
+            "pt",
+            "it",
+            "ja",
+            "zh",
+            "ko",
+            "nl",
+            "ca",
+            "ru",
+            "ar",
+            "hi",
+            "pl",
+            "sv",
+            "tr",
+            "el",
+            "he",
+            "uk"
+          ],
+          "translation": "low",
+          "correction": "low",
+          "explanation": "low"
+        }
+      ]
+    },
+    {
+      "provider": "mock",
+      "notes": "testing only: echoes or replays canned replies; no real language quality",
+      "tiers": [
+        {
+          "languages": [
+            "en",
+            "es",
+            "fr",
+            "de",
+            "pt",
+            "it",
+            "ja",
+            "zh",
+            "ko",
+            "nl",
+            "ca",
+            "ru",
+            "ar",
+            "hi",
+            "pl",
+            "sv",
+            "tr",
+            "el",
+            "he",
+            "uk"
+          ],
+          "translation": "unsupported",
+          "correction": "unsupported",
+          "explanation": "unsupported"
+        }
+      ]
+    }
+  ],
+  "benchmarks": [
+    {
+      "provider": "host",
+      "language": "en",
+      "note": "small regression benchmark (tests/bench/quality.sh, 16 cases: Spanish to en-GB translation, en-GB learner corrections, protected code, links and paths, correct text left alone, an injected instruction translated rather than obeyed): 16/16 in 2 runs and 15/16 in a first run with a stricter check, haiku, 2026-12-14. It shows the pipeline works on typical prompts; it is not a measure of quality in general"
+    }
+  ]
+}

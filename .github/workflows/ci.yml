@@ -1,0 +1,23 @@
+# Continuous integration: everything runs through the Nix flake, so CI uses
+# the same pinned toolchain and system libraries as local development.
+name: ci
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    strategy:
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15]
+    runs-on: ${{ matrix.os }}
+    steps:
+      # Pinned to commit SHAs (resolved with git ls-remote on 2026-12-14);
+      # the comment names the tag each SHA was taken from.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
+      - name: Build, test, clippy, fmt
+        run: nix flake check -L
+      - name: Security checks
+        run: nix develop -c bash -c 'cargo build -p ebuddy && tests/security/run.sh'

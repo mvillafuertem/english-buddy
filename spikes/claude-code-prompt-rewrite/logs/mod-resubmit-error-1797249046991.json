@@ -1,0 +1,1 @@
+HooksError: resubmit-mod: prompt.submit: called from a prompt.submit hook, it would wait on the turn this hook is holding; answer { text } or next(e) instead, or submit from a later event (turn.complete) (host check)
