@@ -13,6 +13,8 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, PromptSubmitInput, Register } from 'claude-code'
 
+type Elements = ReturnType<EngineInterface['ui']['resolve']>
+
 import type { Mode, Outcome } from '../types'
 import { bandText, coreProblem, isRichOutput, maskBuddyCommandRow, outputBlocks, summarise } from './format'
 import type { OutputBlock, Span, Style } from './format'
@@ -21,6 +23,7 @@ import type { ModelRequest } from './rpc'
 
 const last = atom({ plugin: 'english-buddy', key: 'last' } as const, null, { shape: 'last-2' })
 const isHidden = atom({ plugin: 'english-buddy', key: 'isHidden' } as const, false)
+const bandDiff = atom({ plugin: 'english-buddy', key: 'bandDiff' } as const, null as string | null)
 const exerciseId = atom({ plugin: 'english-buddy', key: 'exerciseId' } as const, null, { shape: 'exercise-1' })
 const sessionMode = atom({ plugin: 'english-buddy', key: 'sessionMode' } as const, null as Mode | null)
 
@@ -87,6 +90,7 @@ async function coreUnavailable($: EngineInterface, error: string): Promise<void>
     destination: null,
   }))
   await update($, isHidden, () => false)
+  await update($, bandDiff, () => null)
   if (!coreFailureToasted) {
     coreFailureToasted = true
     $.ui.toast(`${reason}. See /buddy status.`)
@@ -243,6 +247,51 @@ let colorless = false
 export const register: Register = (on, options) => {
   const STYLE = PALETTES[String(options.palette)] ?? THEME
   const userMode = MODES.includes(String(options.mode)) ? (options.mode as Mode) : undefined
+  // /buddy output drawn like a dictionary (see format.ts), for the
+  // CommandOutput rows and the diff in the band alike.
+  const outputTree = (ui: Elements, text: string) => {
+    const { Box, Text } = ui
+    const blocks = outputBlocks(text)
+    const spans = (list: readonly Span[]) =>
+      list.map((s, k) => (s.style ? <Text key={String(k)} {...STYLE[s.style]}>{s.text}</Text> : s.text))
+    const draw = (b: OutputBlock, i: number) => {
+      if (b.kind === 'blank') return <Text key={String(i)}> </Text>
+      if (b.kind === 'field') {
+        const width = b.label.reduce((n, l) => n + l.text.length, 0)
+        return (
+          <Box key={String(i)} paddingLeft={b.indent} flexDirection="row">
+            <Box width={width} flexShrink={0}>
+              <Text>{spans(b.label)}</Text>
+            </Box>
+            <Box flexShrink={1}>
+              <Text>{spans(b.value)}</Text>
+            </Box>
+          </Box>
+        )
+      }
+      if (b.kind === 'line') {
+        return (
+          <Box key={String(i)} paddingLeft={b.indent}>
+            <Text>{spans(b.spans)}</Text>
+          </Box>
+        )
+      }
+      return (
+        <Box key={String(i)} flexDirection="row">
+          <Box width={4} flexShrink={0}>
+            <Text {...STYLE.dim}>{`${b.n}.`}</Text>
+          </Box>
+          <Box flexDirection="column" flexShrink={1}>
+            {b.lines.map((l, j) => (
+              <Text key={`l${j}`}>{spans(l)}</Text>
+            ))}
+          </Box>
+        </Box>
+      )
+    }
+    return <Box flexDirection="column">{blocks.map(draw)}</Box>
+  }
+
   on('session.start', async ($, e, next) => {
     const started = await next(e)
     await $.command.register({
@@ -295,6 +344,7 @@ export const register: Register = (on, options) => {
     }
     await update($, last, () => summarise(outcome))
     await update($, isHidden, () => false)
+    await update($, bandDiff, () => null)
     if (outcome.decision.kind === 'rewritten' && outcome.submit.trim() !== '') {
       return next({ ...e, text: outcome.submit })
     }
@@ -328,11 +378,31 @@ export const register: Register = (on, options) => {
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const summary = await read($, last)
     if (e.props.hasSurvey || summary === null || (await read($, isHidden))) return next(e)
-    const { Box, Button, Text } = $.ui.resolve(e)
+    const diff = await read($, bandDiff)
+    const ui = $.ui.resolve(e)
+    const { Box, Button, Text } = ui
+    // Plain buttons draw their key on the terminal ("d: diff"); the key
+    // presses them once the band has the focus (ctrl+x tab, or a click).
+    // diff opens and closes; its label stays short so the line fits 80
+    // columns.
+    const toggleDiff = async () => {
+      if ((await read($, bandDiff)) !== null) return update($, bandDiff, () => null)
+      const r = await rpc<{ text: string }>($, 'last', { format: 'text' })
+      return update($, bandDiff, () => (r.ok ? r.result.text : `English Buddy error: ${r.error}`))
+    }
+    const hide = async () => {
+      await update($, bandDiff, () => null)
+      await update($, isHidden, () => true)
+    }
     return (
-      <Box>
-        <Text dimColor>{bandText(summary)} </Text>
-        <Button key="hide" label="Hide" onPress={() => update($, isHidden, () => true)} />
+      <Box flexDirection="column">
+        <Box flexDirection="row">
+          <Text dimColor>{bandText(summary)} </Text>
+          <Button key="diff" label="diff" hotkey="d" plain onPress={toggleDiff} />
+          <Text> </Text>
+          <Button key="hide" label="Hide" hotkey="h" plain onPress={hide} />
+        </Box>
+        {diff === null ? null : outputTree(ui, diff)}
       </Box>
     )
   })
@@ -357,52 +427,12 @@ export const register: Register = (on, options) => {
     return { text, isTextDisplayOnly: true }
   })
 
-  // /buddy output drawn like a dictionary (see format.ts). An output in a
-  // terminal without colour, an error row and an output with nothing to
-  // style are the engine's plain text.
+  // An output in a terminal without colour, an error row and an output
+  // with nothing to style are the engine's plain text.
   on('ui.render', { component: 'CommandOutput', props: { command: 'buddy' } }, async ($, e, next) => {
     if (colorless || e.props.isErrored) return next(e)
-    const blocks = outputBlocks(e.props.text)
-    if (!isRichOutput(blocks)) return next(e)
-    const { Box, Text } = $.ui.resolve(e)
-    const spans = (list: readonly Span[]) =>
-      list.map((s, k) => (s.style ? <Text key={String(k)} {...STYLE[s.style]}>{s.text}</Text> : s.text))
-    const draw = (b: OutputBlock, i: number) => {
-      if (b.kind === 'blank') return <Text key={String(i)}> </Text>
-      if (b.kind === 'field') {
-        const width = b.label.reduce((n, l) => n + l.text.length, 0)
-        return (
-          <Box key={String(i)} paddingLeft={b.indent} flexDirection="row">
-            <Box width={width} flexShrink={0}>
-              <Text>{spans(b.label)}</Text>
-            </Box>
-            <Box flexShrink={1}>
-              <Text>{spans(b.value)}</Text>
-            </Box>
-          </Box>
-        )
-      }
-      if (b.kind === 'line') {
-        return (
-          <Box key={String(i)} paddingLeft={b.indent}>
-            <Text>{spans(b.spans)}</Text>
-          </Box>
-        )
-      }
-      return (
-        <Box key={String(i)} flexDirection="row">
-          <Box width={4} flexShrink={0}>
-            <Text {...STYLE.dim}>{`${b.n}.`}</Text>
-          </Box>
-          <Box flexDirection="column" flexShrink={1}>
-            {b.lines.map((l, j) => (
-              <Text key={`l${j}`}>{spans(l)}</Text>
-            ))}
-          </Box>
-        </Box>
-      )
-    }
-    return <Box flexDirection="column">{blocks.map(draw)}</Box>
+    if (!isRichOutput(outputBlocks(e.props.text))) return next(e)
+    return outputTree($.ui.resolve(e), e.props.text)
   })
 }
 

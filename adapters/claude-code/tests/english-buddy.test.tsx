@@ -145,6 +145,58 @@ test('with the mode off English Buddy stays silent: no band, no typeahead (FR-01
   expect(typeaheadOff.suggestions).toEqual([])
 })
 
+for (const surface of ['terminal', 'desktop'] as const) {
+  test(`the band's diff button shows the last diff under the line and closes it again (${surface})`, async ($, on) => {
+    // g i v e n
+    const calls = stubCore(on, c => {
+      if (c.method === 'transform.prepare') return { ...skip, mode: 'auto' }
+      if (c.method === 'suggest.dictionary') return { entries: [] }
+      if (c.method === 'last') return { text: 'Rewritten (es → en-GB)\n- hola\n+ hello' }
+      return { mode: 'auto', text: 'ok' }
+    })
+    on('prompt.submit', (_, e) => ({ text: e.text }))
+    await $.command.run(buddy('set target en-GB'))
+    await $.prompt.submit(typed('hola'))
+    const ui = await $.ui.mount({ plugin: 'english-buddy', surface, component: 'AbovePrompt', props: { hasSurvey: false, isCollapsed: false, isWorking: false } as never })
+    const buttons = await ui.findAll({ type: 'Button' })
+    // w h e n
+    await ui.press({ key: 'diff' })
+    const opened = await ui.drawn().then(JSON.stringify)
+    await ui.press({ key: 'diff' })
+    const closed = await ui.drawn().then(JSON.stringify)
+    // t h e n
+    expect(buttons.map(b => [b.key, b.props.hotkey])).toEqual([['diff', 'd'], ['hide', 'h']])
+    expect(calls.filter(c => c.method === 'last')).toHaveLength(1)
+    expect(opened).toContain('hello')
+    expect(closed).not.toContain('hello')
+  })
+
+  test(`Hide hides the band and a new prompt brings it back with the diff closed (${surface})`, async ($, on) => {
+    // g i v e n
+    stubCore(on, c => {
+      if (c.method === 'transform.prepare') return { ...skip, mode: 'auto' }
+      if (c.method === 'suggest.dictionary') return { entries: [] }
+      if (c.method === 'last') return { text: '- hola\n+ hello' }
+      return { mode: 'auto', text: 'ok' }
+    })
+    on('prompt.submit', (_, e) => ({ text: e.text }))
+    await $.command.run(buddy('set target en-GB'))
+    await $.prompt.submit(typed('hola'))
+    const ui = await $.ui.mount({ plugin: 'english-buddy', surface, component: 'AbovePrompt', props: { hasSurvey: false, isCollapsed: false, isWorking: false } as never })
+    await ui.press({ key: 'diff' })
+    // w h e n
+    await ui.press({ key: 'hide' })
+    const hidden = await ui.findAll({ type: 'Text', text: /Buddy/ })
+    await $.prompt.submit(typed('adiós'))
+    await ui.redraw()
+    const back = await ui.drawn().then(JSON.stringify)
+    // t h e n
+    expect(hidden).toEqual([])
+    expect(back).toContain('Buddy')
+    expect(back).not.toContain('hello')
+  })
+}
+
 test('/buddy delete needs --confirm (AT-032)', async ($, on) => {
   // g i v e n
   const calls = stubCore(on, () => ({ deleted: true, text: 'Deleted' }))
@@ -247,7 +299,7 @@ test('the band names the destination briefly so it fits on one line', async () =
   const local = bandText({ ...base, remote: false, provider: 'openai_compatible', destination: '127.0.0.1:11434' })
   // t h e n
   expect(host).toBe('Buddy: es → en-GB, 3 changes · via Claude Code · /buddy diff')
-  // Room for the Hide button on an 80-column terminal.
+  // Room for the diff and Hide buttons on an 80-column terminal.
   expect(host.length).toBeLessThanOrEqual(62)
   expect(api).toContain('sent to api.anthropic.com')
   expect(local).toContain('127.0.0.1:11434, nothing left this device')

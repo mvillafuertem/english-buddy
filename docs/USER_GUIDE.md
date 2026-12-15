@@ -53,6 +53,8 @@ Type normally. When you press Enter:
 2. The rest is rewritten into your `target` language: corrected if you wrote in that language, translated if not.
 3. Claude reads only the rewrite. A band above the prompt says what happened and where the text went, for example `Buddy: es → en-GB, 3 changes · via Claude Code · /buddy diff`.
 
+The band has two buttons, `d: diff` and `h: Hide`. Click one, or press `ctrl+x tab` to reach the band and then its key. `diff` opens the same view as `/buddy diff` under the band and closes it again; it never enters the conversation. `Hide` hides the band until your next prompt. `ctrl+x ctrl+a` folds the whole band away and back.
+
 Your original prompt is sent instead, and the band or a toast says why, when:
 - the model call fails or times out (8 s by default);
 - the reply cannot be read;

@@ -4,6 +4,10 @@ All notable changes to English Buddy are documented here. The format follows [Ke
 
 ## [Unreleased]
 
+### Added
+
+- **The band has a diff button.** `d: diff` opens the last prompt's diff under the band's line, drawn as `/buddy diff` draws it, and closes it again. It stays out of the conversation, so the model never sees it. `Hide` becomes `h: Hide`. Click a button, or press `ctrl+x tab` to reach the band and then its key. A new prompt closes the diff.
+
 ## [0.2.0] - 2026-12-15
 
 ### Added

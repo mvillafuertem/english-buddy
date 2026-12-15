@@ -50,6 +50,8 @@ declare module 'claude-code' {
     'english-buddy': {
       last: Shaped<BandSummary | null>
       isHidden: boolean
+      /** The `/buddy diff` text the band shows under its line, or null when closed. */
+      bandDiff: string | null
       exerciseId: Shaped<number | null>
       /** The mode chosen for this session only (`/buddy mode <mode>`), or null. */
       sessionMode: Mode | null
