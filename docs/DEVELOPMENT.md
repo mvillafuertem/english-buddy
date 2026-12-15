@@ -93,3 +93,16 @@ It runs cargo audit, cargo deny, osv-scanner and gitleaks, regenerates the SBOM 
 | `claude -p` prompts never rewritten | `scripted_prompts` is off by default (`ebuddy set scripted_prompts on`) |
 | Slow first prompt | first exec of a new store path; endpoint security software on managed Macs can delay it |
 | `nix flake check` fails only on fmt | `cargo fmt --all` |
+
+## 8. Releasing
+
+Versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html); while the version is 0.x, a change that breaks existing behaviour raises the minor number. Every user-visible change adds an entry under `## [Unreleased]` in `CHANGELOG.md` ([Keep a Changelog](https://keepachangelog.com/en/1.1.0/): Added, Changed, Deprecated, Removed, Fixed, Security).
+
+To release, from a clean `main` inside `nix develop`:
+
+```sh
+scripts/release.sh 0.3.0                   # version in Cargo.toml, Cargo.lock and plugin.json; dates the CHANGELOG; commits and tags v0.3.0
+git push github HEAD:main && git push github v0.3.0
+```
+
+Pushing the tag runs `.github/workflows/release.yml`: it checks that the tag matches the sources, runs `nix flake check`, and publishes the GitHub release titled "English Buddy 0.3.0" with that version's CHANGELOG section as its notes (`scripts/changelog-section.sh 0.3.0`). Nix users can pin a release with `github:mvillafuertem/english-buddy/v0.3.0`.

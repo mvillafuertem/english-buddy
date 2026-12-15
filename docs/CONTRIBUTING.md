@@ -41,6 +41,7 @@ Record significant decisions as ADRs in `docs/DECISIONS/NNNN-title.md` (status, 
 
 - Commit messages in UK English, imperative, scoped (`feat(eb-text): …`, `fix(mod): …`, `docs(specs): …`).
 - One logical change per commit; spec and code for the same requirement may travel together.
+- A user-visible change adds an entry under `## [Unreleased]` in `CHANGELOG.md` (Keep a Changelog). Releases are cut with `scripts/release.sh` (`docs/DEVELOPMENT.md` §8).
 - Reviews check: requirement link, tests, privacy (no text in logs), fail-open behaviour on the submit path, and honesty of any capability claim.
 
 ## 7. Security issues
