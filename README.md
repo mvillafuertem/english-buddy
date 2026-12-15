@@ -17,7 +17,9 @@ claude --plugin-dir $(nix build .#claude-code-mod --print-out-paths)
 
 Start with [docs/USER_GUIDE.md](docs/USER_GUIDE.md).
 
-## Status (0.1.2, 2026-12-14)
+## Status
+
+Releases and what changed in each: [CHANGELOG.md](CHANGELOG.md) and the [GitHub releases](https://github.com/mvillafuertem/english-buddy/releases).
 
 | Area | Status |
 |---|---|
