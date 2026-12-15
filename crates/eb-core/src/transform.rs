@@ -8,8 +8,8 @@
 use serde::{Deserialize, Serialize};
 
 use eb_domain::{
-    AssistanceLevel, Decision, Detection, Finding, FindingCategory, LanguageTag, ProviderInfo,
-    Timestamp, TransformMode, TransformOutcome,
+    AssistanceLevel, Decision, Detection, Finding, FindingCategory, LanguageTag, ModeLayers,
+    ModeSource, ProviderInfo, Timestamp, TransformMode, TransformOutcome,
 };
 use eb_providers::ModelRequest;
 use eb_providers::{TransformTask, parse_transform_reply, transform_request};
@@ -92,13 +92,16 @@ const SAME_LANGUAGE_RATIO: (f64, f64) = (0.5, 2.0);
 
 impl Engine {
     pub fn transform_prepare(&self, text: &str, now: Timestamp) -> CoreResult<Prepared> {
-        self.transform_prepare_from(text, Origin::User, now)
+        self.transform_prepare_from(text, Origin::User, &ModeLayers::default(), now)
     }
 
+    /// `layers` are the mode levels the host knows (ADR-0003); the mode in
+    /// force is `Profile::effective_mode`.
     pub fn transform_prepare_from(
         &self,
         text: &str,
         origin: Origin,
+        layers: &ModeLayers,
         now: Timestamp,
     ) -> CoreResult<Prepared> {
         let _ = now;
@@ -112,11 +115,9 @@ impl Engine {
                 target.clone(),
             ))))
         };
-        if profile.mode == TransformMode::Off {
-            return skip(
-                "automatic transformation is off (/buddy mode auto to resume)",
-                empty_detection(),
-            );
+        let (mode, source) = profile.effective_mode(layers);
+        if mode == TransformMode::Off {
+            return skip(off_reason(source), empty_detection());
         }
         if origin == Origin::Scripted && !profile.scripted_prompts {
             return skip(
@@ -192,7 +193,7 @@ impl Engine {
             target,
             learning,
             words,
-            mode: profile.mode,
+            mode,
             local_findings,
             provider: self.provider_info(),
             glossary: glossary.iter().map(|g| g.term.clone()).collect(),
@@ -225,16 +226,17 @@ impl Engine {
 
     /// Single phase, with a provider the core runs itself.
     pub fn transform_run(&mut self, text: &str, now: Timestamp) -> CoreResult<TransformOutcome> {
-        self.transform_run_from(text, Origin::User, now)
+        self.transform_run_from(text, Origin::User, &ModeLayers::default(), now)
     }
 
     pub fn transform_run_from(
         &mut self,
         text: &str,
         origin: Origin,
+        layers: &ModeLayers,
         now: Timestamp,
     ) -> CoreResult<TransformOutcome> {
-        match self.transform_prepare_from(text, origin, now)? {
+        match self.transform_prepare_from(text, origin, layers, now)? {
             Prepared::Skip(outcome) => Ok(*outcome),
             Prepared::Complete { request, pending } => {
                 let provider = self.provider()?;
@@ -510,6 +512,17 @@ fn truncate(s: &str, max: usize) -> String {
         let mut t: String = s.chars().take(max).collect();
         t.push('…');
         t
+    }
+}
+
+/// Why nothing was processed, naming the level that turned it off and how
+/// to undo it there.
+fn off_reason(source: ModeSource) -> &'static str {
+    match source {
+        ModeSource::Session => "off for this session (/buddy mode default to undo)",
+        ModeSource::Project => "off for this project (/buddy mode default --project to undo)",
+        ModeSource::User => "off in your user settings (/config → English Buddy → Mode)",
+        ModeSource::Profile => "automatic transformation is off (/buddy set mode auto to resume)",
     }
 }
 

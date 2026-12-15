@@ -9,7 +9,7 @@ A multilingual AI writing assistant and adaptive language-learning platform. You
 
 ```sh
 nix develop                              # toolchain; nothing installed on the host
-cargo test --workspace                   # 212 tests
+cargo test --workspace                   # 216 tests
 nix flake check                          # build and tests in the sandbox, clippy, fmt
 nix build .#ebuddy .#claude-code-mod     # the packages
 claude --plugin-dir $(nix build .#claude-code-mod --print-out-paths)

@@ -182,3 +182,64 @@ fn a_core_run_provider_also_runs_challenges_in_the_core() {
     // t h e n
     assert_ne!(v["result"]["action"], "complete", "{v}");
 }
+
+#[test]
+fn mode_levels_follow_claude_code_settings_at_051() {
+    // g i v e n
+    let dir = tempfile::tempdir().unwrap();
+    let d = dir.path();
+    let req = |method: &str, params: Value| {
+        call(
+            d,
+            &json!({ "v": 1, "method": method, "params": params }).to_string(),
+        )
+    };
+    let prepare = |layers: Value| {
+        req(
+            "transform.prepare",
+            json!({ "text": "hola, qué tal estás", "layers": layers }),
+        )["result"]["action"]
+            .clone()
+    };
+    // w h e n
+    let set = req(
+        "mode.set",
+        json!({ "mode": "off", "scope": "project", "project": "/work/api" }),
+    );
+    let project = prepare(json!({ "project": "/work/api" }));
+    let session = prepare(json!({ "project": "/work/api", "session": "auto" }));
+    let user = prepare(json!({ "project": "/home/me/notes", "user": "off" }));
+    let get = req("mode.get", json!({ "layers": { "project": "/work/api" } }));
+    let text = req(
+        "mode.get",
+        json!({ "layers": { "project": "/work/api" }, "format": "text" }),
+    );
+    let status = req("status", json!({ "layers": { "project": "/work/api" } }));
+    let cleared = req(
+        "mode.set",
+        json!({ "mode": "default", "scope": "project", "project": "/work/api" }),
+    );
+    let after = req("mode.get", json!({ "layers": { "project": "/work/api" } }));
+    let relative = req(
+        "mode.set",
+        json!({ "mode": "off", "scope": "project", "project": "work/api" }),
+    );
+    let profile_default = req("mode.set", json!({ "mode": "default" }));
+    // t h e n
+    assert_eq!(set["result"]["mode"], "off", "{set}");
+    assert_eq!(project, "skip");
+    assert_eq!(session, "complete");
+    assert_eq!(user, "skip");
+    assert_eq!(get["result"]["mode"], "off");
+    assert_eq!(get["result"]["source"], "project");
+    assert_eq!(get["result"]["project"], "off");
+    let text = text["result"]["text"].as_str().unwrap();
+    assert!(text.contains("this project"), "{text}");
+    assert_eq!(status["result"]["mode"], "off");
+    assert_eq!(status["result"]["mode_source"], "project");
+    assert_eq!(cleared["result"]["mode"], Value::Null, "{cleared}");
+    assert_eq!(after["result"]["mode"], "auto");
+    assert_eq!(after["result"]["source"], "profile");
+    assert_eq!(relative["error"]["code"], "invalid_params");
+    assert_eq!(profile_default["error"]["code"], "invalid_params");
+}

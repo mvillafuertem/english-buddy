@@ -13,7 +13,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, PromptSubmitInput, Register } from 'claude-code'
 
-import type { Outcome } from '../types'
+import type { Mode, Outcome } from '../types'
 import { bandText, coreProblem, isRichOutput, maskBuddyCommandRow, outputBlocks, summarise } from './format'
 import type { OutputBlock, Span, Style } from './format'
 import { complete, rpc, twoPhase } from './rpc'
@@ -22,6 +22,25 @@ import type { ModelRequest } from './rpc'
 const last = atom({ plugin: 'english-buddy', key: 'last' } as const, null, { shape: 'last-2' })
 const isHidden = atom({ plugin: 'english-buddy', key: 'isHidden' } as const, false)
 const exerciseId = atom({ plugin: 'english-buddy', key: 'exerciseId' } as const, null, { shape: 'exercise-1' })
+const sessionMode = atom({ plugin: 'english-buddy', key: 'sessionMode' } as const, null as Mode | null)
+
+const MODES: readonly string[] = ['auto', 'review', 'off']
+const MODE_USAGE = 'Usage: /buddy mode [auto|review|off|default] [--project]'
+
+// The mode levels this session knows, for the core to resolve, most specific
+// first, as Claude Code orders its settings (ADR-0003): this session, the
+// project (stored by the core under the session's root), then the user's
+// /config value. Claude Code reads plugin options only from user settings,
+// so a project's mode lives in the user's data, never in the repository.
+type Layers = { session?: Mode; project: string; user?: Mode }
+async function modeLayers($: EngineInterface, user: Mode | undefined): Promise<Layers> {
+  const session = await read($, sessionMode)
+  return {
+    ...(session ? { session } : {}),
+    project: await $.session.root(),
+    ...(user ? { user } : {}),
+  }
+}
 
 // Only prompts a person wrote are rewritten. Notifications, peers, scheduled
 // triggers and other plugins' prompts pass through untouched (AT-023).
@@ -71,7 +90,7 @@ async function refreshDictionary($: EngineInterface): Promise<void> {
 const USAGE_ROWS: [string, string][] = [
   ['status', 'languages, mode, provider and where data goes'],
   ['diff', 'original vs rewrite of the last prompt, with explanations'],
-  ['mode auto|review|off', 'rewrite and send / send original and review / do nothing'],
+  ['mode [<mode>] [--project]', 'auto, review, off or default: this session, or this project with --project'],
   ['progress [lang]', 'progress per learning language'],
   ['explain', 'your most frequent recent mistakes, explained'],
   ['challenge [kind] [topic]', 'start an exercise (free_writing, translation, rewriting, ...)'],
@@ -212,6 +231,7 @@ let colorless = false
 
 export const register: Register = (on, options) => {
   const STYLE = PALETTES[String(options.palette)] ?? THEME
+  const userMode = MODES.includes(String(options.mode)) ? (options.mode as Mode) : undefined
   on('session.start', async ($, e, next) => {
     const started = await next(e)
     await $.command.register({
@@ -226,7 +246,7 @@ export const register: Register = (on, options) => {
   on('prompt.submit', async ($, e, next) => {
     if (!isEligible(e)) return next(e)
     const origin = e.origin.kind === 'sdk' ? 'sdk' : 'user'
-    const prep = await rpc<Prepared>($, 'transform.prepare', { text: e.text, origin })
+    const prep = await rpc<Prepared>($, 'transform.prepare', { text: e.text, origin, layers: await modeLayers($, userMode) })
     if (!prep.ok) {
       await coreUnavailable($, prep.error)
       return next(e)
@@ -273,7 +293,7 @@ export const register: Register = (on, options) => {
     const done = await next(e)
     if (!reviewOffered && e.reason === 'answer') {
       reviewOffered = true
-      const r = await rpc<{ mode: string; languages: { due_reviews: number }[] }>($, 'progress.get')
+      const r = await rpc<{ mode: string; languages: { due_reviews: number }[] }>($, 'progress.get', { layers: await modeLayers($, userMode) })
       const due = r.ok && r.result.mode !== 'off' ? r.result.languages.reduce((n, l) => n + l.due_reviews, 0) : 0
       if (due > 0) await $.prompt.suggest({ text: '/buddy challenge' })
     }
@@ -314,7 +334,7 @@ export const register: Register = (on, options) => {
 
   on('command.run', { command: 'buddy' }, async ($, e) => {
     colorless = e.presentation?.isColorless === true
-    const text = await runBuddy($, e.args.trim())
+    const text = await runBuddy($, e.args.trim(), userMode)
     return { text, isTextDisplayOnly: true }
   })
 
@@ -380,7 +400,7 @@ function matchCase(source: string, target: string): string {
   return target
 }
 
-async function runBuddy($: EngineInterface, args: string): Promise<string> {
+async function runBuddy($: EngineInterface, args: string, userMode: Mode | undefined): Promise<string> {
   const [sub = 'status', ...rest] = args.split(/\s+/).filter(Boolean)
   const tail = rest.join(' ')
   const text = async (method: string, params: Record<string, unknown> = {}) => {
@@ -389,12 +409,21 @@ async function runBuddy($: EngineInterface, args: string): Promise<string> {
   }
   switch (sub) {
     case 'status':
-      return text('status')
+      return text('status', { layers: await modeLayers($, userMode) })
     case 'diff':
       return text('last')
     case 'mode': {
-      if (!['auto', 'review', 'off'].includes(tail)) return 'Usage: /buddy mode auto|review|off'
-      return text('mode.set', { mode: tail })
+      // No value shows every level; a value sets this session, or with
+      // --project the session's project; `default` clears that level.
+      const isProject = rest.includes('--project')
+      const values = rest.filter(w => w !== '--project')
+      const value = values[0] ?? ''
+      if (values.length === 0 && !isProject) return text('mode.get', { layers: await modeLayers($, userMode) })
+      if (values.length !== 1 || !(MODES.includes(value) || value === 'default')) return MODE_USAGE
+      if (isProject) return text('mode.set', { mode: value, scope: 'project', project: await $.session.root() })
+      await update($, sessionMode, () => (value === 'default' ? null : (value as Mode)))
+      const done = value === 'default' ? 'This session no longer sets a mode.' : `Mode for this session: ${value}.`
+      return `${done}\n\n${await text('mode.get', { layers: await modeLayers($, userMode) })}`
     }
     case 'progress':
       return text('progress.get', tail ? { language: tail } : {})

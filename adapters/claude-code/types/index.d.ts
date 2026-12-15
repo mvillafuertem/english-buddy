@@ -1,3 +1,6 @@
+/** What happens to a submitted prompt (ADR-0002); levels in ADR-0003. */
+export type Mode = 'auto' | 'review' | 'off'
+
 export type Outcome = {
   decision:
     | { kind: 'rewritten' }
@@ -48,6 +51,8 @@ declare module 'claude-code' {
       last: Shaped<BandSummary | null>
       isHidden: boolean
       exerciseId: Shaped<number | null>
+      /** The mode chosen for this session only (`/buddy mode <mode>`), or null. */
+      sessionMode: Mode | null
     }
   }
 }

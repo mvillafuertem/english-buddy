@@ -5,11 +5,16 @@
 //! UI, explanations, input, writing target, learning languages and known
 //! languages never share a value implicitly.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 use crate::language::{LanguageTag, tag};
 
 pub const PROFILE_VERSION: u32 = 1;
+
+/// Longest project root kept in `project_modes`, in bytes (PATH_MAX on Linux).
+pub const MAX_PROJECT_PATH: usize = 4096;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -22,8 +27,16 @@ pub struct Profile {
     /// Id of the active context; `None` means general writing.
     #[serde(default)]
     pub active_context: Option<String>,
+    /// English Buddy's own mode: the last level, under any the host passes
+    /// (`ModeLayers`, ADR-0003).
     #[serde(default)]
     pub mode: TransformMode,
+    /// The mode chosen for a project, keyed by its absolute root. It lives in
+    /// the user's data, never in the project, as Claude Code keeps its own
+    /// per-project state. Left out when empty, so older versions still read
+    /// the profile.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub project_modes: BTreeMap<String, TransformMode>,
     #[serde(default)]
     pub provider: ProviderSettings,
     #[serde(default)]
@@ -36,6 +49,14 @@ pub struct Profile {
 
 fn profile_version() -> u32 {
     PROFILE_VERSION
+}
+
+/// Whether `root` can key `project_modes`: absolute on this platform, at most
+/// `MAX_PROJECT_PATH` bytes and free of control characters.
+pub fn is_project_root(root: &str) -> bool {
+    root.len() <= MAX_PROJECT_PATH
+        && !root.chars().any(char::is_control)
+        && std::path::Path::new(root).is_absolute()
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -128,6 +149,34 @@ pub enum TransformMode {
     Review,
     /// Do nothing at all: no provider call, nothing stored.
     Off,
+}
+
+/// The mode levels only the host knows, most specific first, as Claude Code
+/// orders its settings (ADR-0003). The project level itself is stored in the
+/// profile; the host names the project.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ModeLayers {
+    /// Chosen for this session only (`/buddy mode <mode>`).
+    #[serde(default)]
+    pub session: Option<TransformMode>,
+    /// The session's project root, looked up in `Profile::project_modes`.
+    #[serde(default)]
+    pub project: Option<String>,
+    /// The host's user setting (Claude Code: `pluginConfigs`, `/config`).
+    #[serde(default)]
+    pub user: Option<TransformMode>,
+}
+
+/// The level the mode in force comes from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ModeSource {
+    Session,
+    Project,
+    User,
+    /// `Profile::mode`, English Buddy's own setting.
+    Profile,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
@@ -286,10 +335,30 @@ impl Profile {
             contexts: vec![],
             active_context: None,
             mode: TransformMode::Auto,
+            project_modes: BTreeMap::new(),
             provider: ProviderSettings::default(),
             privacy: PrivacySettings::default(),
             scripted_prompts: false,
         }
+    }
+
+    /// The mode in force and its level: session, then project, then user,
+    /// then English Buddy's own setting (ADR-0003).
+    pub fn effective_mode(&self, layers: &ModeLayers) -> (TransformMode, ModeSource) {
+        if let Some(mode) = layers.session {
+            return (mode, ModeSource::Session);
+        }
+        if let Some(mode) = layers
+            .project
+            .as_ref()
+            .and_then(|root| self.project_modes.get(root))
+        {
+            return (*mode, ModeSource::Project);
+        }
+        if let Some(mode) = layers.user {
+            return (mode, ModeSource::User);
+        }
+        (self.mode, ModeSource::Profile)
     }
 
     pub fn active_context(&self) -> Option<&ProfessionalContext> {
@@ -344,6 +413,14 @@ impl Profile {
         for l in &self.languages.learning {
             if !learning.insert(l.tag.clone()) {
                 errors.push(format!("learning language `{}` listed twice", l.tag));
+            }
+        }
+        for root in self.project_modes.keys() {
+            if !is_project_root(root) {
+                errors.push(format!(
+                    "project `{}` must be an absolute path of at most {MAX_PROJECT_PATH} bytes",
+                    root.chars().take(80).collect::<String>()
+                ));
             }
         }
         if !(0.0..=1.0).contains(&self.provider.min_confidence) {
@@ -426,6 +503,53 @@ mod tests {
         let errors = p.validate().unwrap_err();
         // t h e n
         assert_eq!(errors.len(), 3, "{errors:?}");
+    }
+
+    #[test]
+    fn the_most_specific_mode_level_wins_like_claude_code_settings() {
+        // g i v e n
+        let mut p = Profile::starter();
+        p.mode = TransformMode::Review;
+        p.project_modes
+            .insert("/work/api".into(), TransformMode::Off);
+        let all = ModeLayers {
+            session: Some(TransformMode::Auto),
+            project: Some("/work/api".into()),
+            user: Some(TransformMode::Review),
+        };
+        // w h e n
+        let session = p.effective_mode(&all);
+        let project = p.effective_mode(&ModeLayers {
+            session: None,
+            ..all.clone()
+        });
+        let user = p.effective_mode(&ModeLayers {
+            session: None,
+            project: Some("/elsewhere".into()),
+            ..all.clone()
+        });
+        let fallback = p.effective_mode(&ModeLayers::default());
+        // t h e n
+        assert_eq!(session, (TransformMode::Auto, ModeSource::Session));
+        assert_eq!(project, (TransformMode::Off, ModeSource::Project));
+        assert_eq!(user, (TransformMode::Review, ModeSource::User));
+        assert_eq!(fallback, (TransformMode::Review, ModeSource::Profile));
+    }
+
+    #[test]
+    fn project_modes_need_absolute_paths_and_stay_out_of_older_profiles() {
+        // g i v e n
+        let mut p = Profile::starter();
+        let plain = serde_json::to_string(&p).unwrap();
+        p.project_modes
+            .insert("relative/dir".into(), TransformMode::Off);
+        p.project_modes
+            .insert(format!("/{}", "a".repeat(4096)), TransformMode::Off);
+        // w h e n
+        let errors = p.validate().unwrap_err();
+        // t h e n
+        assert_eq!(errors.len(), 2, "{errors:?}");
+        assert!(!plain.contains("project_modes"));
     }
 
     #[test]

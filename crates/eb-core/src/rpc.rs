@@ -6,7 +6,7 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
-use eb_domain::{LanguageTag, Timestamp, TransformMode};
+use eb_domain::{LanguageTag, ModeLayers, Timestamp, TransformMode};
 
 use crate::challenge::{AssessmentPending, ExercisePending, Step, parse_kind};
 use crate::engine::{CoreError, Engine};
@@ -161,14 +161,24 @@ fn dispatch(
 ) -> Result<Value, RpcError> {
     match method {
         "status" => {
-            let p: FormatOnly = params(raw)?;
+            #[derive(Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct P {
+                #[serde(default)]
+                layers: ModeLayers,
+                #[serde(default)]
+                format: Option<String>,
+            }
+            let p: P = params(raw)?;
             if wants_text(&p.format)? {
-                return Ok(json!({ "text": render::status(engine) }));
+                return Ok(json!({ "text": render::status(engine, &p.layers) }));
             }
             let profile = engine.profile();
+            let (mode, source) = profile.effective_mode(&p.layers);
             Ok(json!({
                 "version": env!("CARGO_PKG_VERSION"),
-                "mode": profile.mode,
+                "mode": mode,
+                "mode_source": source,
                 "provider": engine.provider_info(),
                 "languages": profile.languages,
                 "active_context": profile.active_context,
@@ -184,6 +194,8 @@ fn dispatch(
                 text: String,
                 #[serde(default)]
                 origin: Option<String>,
+                #[serde(default)]
+                layers: ModeLayers,
             }
             let p: P = params(raw)?;
             let origin = match p.origin.as_deref() {
@@ -200,15 +212,17 @@ fn dispatch(
             // transformation here, so the host never sends the text anywhere
             // else and the outcome names the provider that really ran.
             if !engine.is_host_delegated() {
-                let outcome = engine.transform_run_from(&p.text, origin, now)?;
+                let outcome = engine.transform_run_from(&p.text, origin, &p.layers, now)?;
                 return Ok(json!({ "action": "done", "outcome": outcome }));
             }
-            Ok(match engine.transform_prepare_from(&p.text, origin, now)? {
-                Prepared::Skip(outcome) => json!({ "action": "skip", "outcome": outcome }),
-                Prepared::Complete { request, pending } => {
-                    json!({ "action": "complete", "request": request, "pending": pending })
-                }
-            })
+            Ok(
+                match engine.transform_prepare_from(&p.text, origin, &p.layers, now)? {
+                    Prepared::Skip(outcome) => json!({ "action": "skip", "outcome": outcome }),
+                    Prepared::Complete { request, pending } => {
+                        json!({ "action": "complete", "request": request, "pending": pending })
+                    }
+                },
+            )
         }
         "transform.finish" => {
             #[derive(Deserialize)]
@@ -255,6 +269,8 @@ fn dispatch(
                 #[serde(default)]
                 language: Option<LanguageTag>,
                 #[serde(default)]
+                layers: ModeLayers,
+                #[serde(default)]
                 format: Option<String>,
             }
             let p: P = params(raw)?;
@@ -262,7 +278,8 @@ fn dispatch(
             if wants_text(&p.format)? {
                 return Ok(json!({ "text": render::progress(&list) }));
             }
-            Ok(json!({ "languages": list, "mode": engine.profile().mode }))
+            let (mode, _) = engine.profile().effective_mode(&p.layers);
+            Ok(json!({ "languages": list, "mode": mode }))
         }
         "explain.recent" => {
             #[derive(Deserialize)]
@@ -304,21 +321,88 @@ fn dispatch(
             let _: FormatOnly = params(raw)?;
             Ok(json!(engine.profile()))
         }
-        "mode.set" => {
+        "mode.get" => {
             #[derive(Deserialize)]
             #[serde(deny_unknown_fields)]
             struct P {
-                mode: TransformMode,
+                #[serde(default)]
+                layers: ModeLayers,
                 #[serde(default)]
                 format: Option<String>,
             }
             let p: P = params(raw)?;
-            let mode = serde_json::to_value(p.mode).unwrap_or_default();
-            let msg = engine.set("mode", mode.as_str().unwrap_or("auto"))?;
+            if wants_text(&p.format)? {
+                return Ok(json!({ "text": render::mode(engine, &p.layers) }));
+            }
+            let profile = engine.profile();
+            let (mode, source) = profile.effective_mode(&p.layers);
+            let project = p
+                .layers
+                .project
+                .as_ref()
+                .and_then(|root| profile.project_modes.get(root));
+            Ok(json!({
+                "mode": mode,
+                "source": source,
+                "session": p.layers.session,
+                "project": project,
+                "user": p.layers.user,
+                "profile": profile.mode,
+            }))
+        }
+        "mode.set" => {
+            // `scope` is `profile` (English Buddy's own setting, the default)
+            // or `project`; `default` clears a project's mode (ADR-0003).
+            #[derive(Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct P {
+                mode: String,
+                #[serde(default)]
+                scope: Option<String>,
+                #[serde(default)]
+                project: Option<String>,
+                #[serde(default)]
+                format: Option<String>,
+            }
+            let p: P = params(raw)?;
+            let chosen = match p.mode.as_str() {
+                "default" => None,
+                other => Some(
+                    serde_json::from_value::<TransformMode>(json!(other)).map_err(|_| {
+                        RpcError::new("invalid_params", format!("unknown mode `{other}`"))
+                    })?,
+                ),
+            };
+            let msg = match p.scope.as_deref() {
+                None | Some("profile") => {
+                    let mode = chosen.ok_or_else(|| {
+                        RpcError::new(
+                            "invalid_params",
+                            "English Buddy's own mode needs auto, review or off",
+                        )
+                    })?;
+                    let name = serde_json::to_value(mode).unwrap_or_default();
+                    engine.set("mode", name.as_str().unwrap_or("auto"))?
+                }
+                Some("project") => {
+                    let root = p.project.as_deref().ok_or_else(|| {
+                        RpcError::new("invalid_params", "scope `project` needs `project`")
+                    })?;
+                    engine
+                        .set_project_mode(root, chosen)
+                        .map_err(|e| RpcError::new("invalid_params", e.to_string()))?
+                }
+                Some(other) => {
+                    return Err(RpcError::new(
+                        "invalid_params",
+                        format!("unknown scope `{other}`"),
+                    ));
+                }
+            };
             if wants_text(&p.format)? {
                 return Ok(json!({ "text": msg }));
             }
-            Ok(json!({ "mode": p.mode }))
+            Ok(json!({ "mode": chosen }))
         }
         "settings.set" => {
             #[derive(Deserialize)]

@@ -12,7 +12,11 @@ type Call = { method: string; params: Record<string, unknown> }
 const TYPED = { origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 100 } } as const
 const buddy = (args: string) => ({ command: 'buddy', args, ...TYPED })
 
+// The project root every test session reports (`$.session.root()`).
+const ROOT = '/work/api'
+
 function stubCore(on: On, answer: (c: Call) => unknown, calls: Call[] = []) {
+  on('session.root', () => ({ value: ROOT }))
   on('process.run', (_, e) => {
     const req = JSON.parse(e.init?.stdin ?? '{}')
     const call = { method: req.method, params: req.params ?? {} }
@@ -27,12 +31,13 @@ function stubCore(on: On, answer: (c: Call) => unknown, calls: Call[] = []) {
 test('/buddy status prints the core text and is not sent to the model', async ($, on) => {
   // g i v e n
   const calls = stubCore(on, () => ({ text: 'Mode: auto' }))
+  const root = ROOT
   // w h e n
   const out = await $.command.run(buddy('status'))
   // t h e n
   expect(out.text).toBe('Mode: auto')
   expect(out.isTextDisplayOnly).toBe(true)
-  expect(calls[calls.length - 1]).toEqual({ method: 'status', params: { format: 'text' } })
+  expect(calls[calls.length - 1]).toEqual({ method: 'status', params: { layers: { project: root }, format: 'text' } })
 })
 
 test('/buddy mode validates its argument before calling the core', async ($, on) => {
@@ -44,6 +49,66 @@ test('/buddy mode validates its argument before calling the core', async ($, on)
   // t h e n
   expect(out.text).toContain('Usage')
   expect(calls.length).toBe(before)
+})
+
+// The prompt a test submits, and the `transform.prepare` call it led to.
+const typed = (text: string) => ({ text, wait: false, origin: { kind: 'composer' } }) as never
+const prepared = (calls: Call[]) => calls.filter(c => c.method === 'transform.prepare').map(c => c.params)
+const skip = { action: 'skip', outcome: { decision: { kind: 'skipped', reason: 'off' }, original: 'x', submit: 'x', detection: { language: null, confidence: 0, uncertain: true, mixed: false }, target: 'en-GB', findings: [], diff: [] } }
+
+test('/buddy mode sets this session only and travels as its level (AT-051)', async ($, on) => {
+  // g i v e n
+  const calls = stubCore(on, c => (c.method === 'transform.prepare' ? skip : { text: 'ok' }))
+  on('prompt.submit', (_, e) => ({ text: e.text }))
+  const root = ROOT
+  // w h e n
+  await $.command.run(buddy('mode off'))
+  await $.prompt.submit(typed('hola, revisa esto'))
+  await $.command.run(buddy('mode default'))
+  await $.prompt.submit(typed('y esto también'))
+  // t h e n
+  expect(prepared(calls).map(p => p.layers)).toEqual([
+    { session: 'off', project: root },
+    { project: root },
+  ])
+  expect(calls.some(c => c.method === 'mode.set')).toBe(false)
+})
+
+test('/buddy mode --project stores the mode for the session project root (AT-051)', async ($, on) => {
+  // g i v e n
+  const calls = stubCore(on, () => ({ text: 'Mode for this project: off.' }))
+  const root = ROOT
+  // w h e n
+  await $.command.run(buddy('mode off --project'))
+  await $.command.run(buddy('mode default --project'))
+  // t h e n
+  expect(calls.filter(c => c.method === 'mode.set').map(c => c.params)).toEqual([
+    { mode: 'off', scope: 'project', project: root, format: 'text' },
+    { mode: 'default', scope: 'project', project: root, format: 'text' },
+  ])
+})
+
+test('/buddy mode with no value shows every level', async ($, on) => {
+  // g i v e n
+  const calls = stubCore(on, () => ({ text: 'Mode in force:  auto · English Buddy’s setting' }))
+  const root = ROOT
+  // w h e n
+  const out = await $.command.run(buddy('mode'))
+  // t h e n
+  expect(out.text).toContain('Mode in force')
+  expect(calls[calls.length - 1]).toEqual({ method: 'mode.get', params: { layers: { project: root }, format: 'text' } })
+})
+
+test('the user level comes from /config (pluginConfigs) (AT-051)', { options: { mode: 'review' } }, async ($, on) => {
+  // g i v e n
+  const calls = stubCore(on, c => (c.method === 'transform.prepare' ? skip : { text: 'ok' }))
+  on('prompt.submit', (_, e) => ({ text: e.text }))
+  // w h e n
+  await $.prompt.submit(typed('hola, revisa esto'))
+  await $.command.run(buddy('status'))
+  // t h e n
+  expect(prepared(calls)[0]?.layers).toMatchObject({ user: 'review' })
+  expect(calls[calls.length - 1]?.params).toMatchObject({ layers: { user: 'review' } })
 })
 
 test('/buddy delete needs --confirm (AT-032)', async ($, on) => {
@@ -172,6 +237,7 @@ test('the model reads only the /buddy subcommand, never the text after it', asyn
 
 test('an unreachable core sends the prompt unchanged and says so once (AT-033)', async ($, on) => {
   // g i v e n
+  on('session.root', () => ({ value: ROOT }))
   on('process.run', () => ({ value: { exitCode: 0, stdout: 'this is not json', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }))
   const toasts: string[] = []
   on('ui.toast', (_, e) => {

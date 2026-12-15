@@ -43,6 +43,7 @@ The profile is `profile.json` in the data directory (`shared/contracts/RPC.md`).
   ],
   "active_context": "payments",
   "mode": "auto",
+  "project_modes": { "/Users/me/work/payments-api": "off" },
   "provider": { "kind": "host", "model": "haiku", "min_confidence": 0.6, "timeout_ms": 8000 },
   "privacy": { "store_text": true, "retention_days": 90 },
   "scripted_prompts": false
@@ -60,7 +61,8 @@ The profile is `profile.json` in the data directory (`shared/contracts/RPC.md`).
 | `learning[].assistance` | `full`, `guided`, `independent`, `challenge` (`LEARNING_ENGINE.md` §4) |
 | `contexts[].id` | 1–64 chars of `[a-z0-9-]`, unique |
 | `active_context` | Must name an existing context or be absent |
-| `mode` | `auto`, `review`, `off` |
+| `mode` | `auto`, `review`, `off`: English Buddy's own level, under session, project and user (ADR-0003) |
+| `project_modes` | project root (absolute path) → `auto`, `review` or `off`; written by `/buddy mode <mode> --project`; left out when empty |
 | `provider.kind` | `host`, `anthropic`, `openai_compatible`, `mock` |
 | `provider.base_url` | Only for `openai_compatible`/`anthropic`; HTTPS, or HTTP on loopback only; no userinfo, query or fragment (Planned validation, not yet in `validate()`) |
 | `provider.min_confidence` | 0–1 (validated) |
@@ -78,7 +80,7 @@ Gaps between this table and `Profile::validate()` today: `base_url` rules (enfor
 | `/buddy set <key> <value>`, `ebuddy set <key> <value>` | Changes one setting; `ebuddy set keys` lists the keys (`target`, `explain`, `ui`, `input`, `learn`, `unlearn`, `pause`, `resume`, `assistance`, `mode`, `context`, `glossary`, `store_text`, `retention_days`, `scripted_prompts`, `provider`, `model`, `base_url`, `min_confidence`) |
 | `/buddy context <id>` · `none` | Switches professional context (`PROFESSIONAL_CONTEXTS.md`) |
 | `ebuddy context list`, `add <file>`, `remove <id>` | Manages contexts |
-| `/buddy mode auto` · `review` · `off` | Sets the transformation mode |
+| `/buddy mode [auto` · `review` · `off` · `default] [--project]` | Sets the mode for this session or, with `--project`, for the session's project (ADR-0003) |
 
 `provider` and `base_url` can be changed only from the CLI: `settings.set` over RPC refuses them (SEC-13). Assistance levels are set by the user (`set assistance <lang> <level>`); recommendations are shown, never applied. The `/buddy lang …` command family proposed earlier is not implemented; `set` covers it.
 

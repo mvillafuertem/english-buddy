@@ -2,9 +2,9 @@
 //! written by hand from what `transform.prepare` produced, exactly as a host
 //! adapter would receive it. Each test names the acceptance criterion it covers.
 
-use eb_core::{Completion, Engine, Prepared};
+use eb_core::{Completion, Engine, Origin, Prepared};
 use eb_domain::{
-    Decision, GlossaryEntry, LearningLanguage, ProfessionalContext, TransformMode, tag,
+    Decision, GlossaryEntry, LearningLanguage, ModeLayers, ProfessionalContext, TransformMode, tag,
 };
 use serde_json::json;
 
@@ -166,6 +166,51 @@ fn modes_review_and_off_at_005() {
         Some("Can you explain how this function works?")
     );
     assert!(matches!(off, Prepared::Skip(o) if matches!(o.decision, Decision::Skipped { .. })));
+}
+
+#[test]
+fn a_project_mode_applies_only_inside_its_project_at_051() {
+    // g i v e n
+    let (_d, mut e) = engine();
+    let text = "Can you explain me how works this function?";
+    e.set_project_mode("/work/api", Some(TransformMode::Off))
+        .unwrap();
+    let api = ModeLayers {
+        project: Some("/work/api".into()),
+        ..ModeLayers::default()
+    };
+    let notes = ModeLayers {
+        project: Some("/home/me/notes".into()),
+        ..ModeLayers::default()
+    };
+    let session_on = ModeLayers {
+        session: Some(TransformMode::Auto),
+        ..api.clone()
+    };
+    // w h e n
+    let in_api = e
+        .transform_prepare_from(text, Origin::User, &api, NOW)
+        .unwrap();
+    let elsewhere = e
+        .transform_prepare_from(text, Origin::User, &notes, NOW)
+        .unwrap();
+    let overridden = e
+        .transform_prepare_from(text, Origin::User, &session_on, NOW)
+        .unwrap();
+    e.set_project_mode("/work/api", None).unwrap();
+    let cleared = e
+        .transform_prepare_from(text, Origin::User, &api, NOW)
+        .unwrap();
+    // t h e n
+    assert!(matches!(&in_api, Prepared::Skip(o)
+        if matches!(&o.decision, Decision::Skipped { reason } if reason.contains("this project"))));
+    assert!(matches!(elsewhere, Prepared::Complete { .. }));
+    assert!(matches!(overridden, Prepared::Complete { .. }));
+    assert!(matches!(cleared, Prepared::Complete { .. }));
+    assert!(
+        e.set_project_mode("relative/dir", Some(TransformMode::Off))
+            .is_err()
+    );
 }
 
 #[test]

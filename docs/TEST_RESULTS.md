@@ -1,15 +1,15 @@
 # Test results
 
-Date: 2026-12-14. Commit: see `git log`. These are real runs; how to rerun each is given with it.
+Date: 2026-12-14; the Rust, mod and `nix flake check` rows were re-run on 2026-12-15 (mode levels, ADR-0003). Commit: see `git log`. These are real runs; how to rerun each is given with it.
 
 ## Suites
 
 | Suite | Where | Result | How to run |
 |---|---|---|---|
-| Rust unit and integration tests | macOS arm64, `nix develop` | **210 passed, 0 failed** (17 suites) | `cargo test --workspace` |
+| Rust unit and integration tests | macOS arm64, `nix develop` | **216 passed, 0 failed** (17 suites) | `cargo test --workspace` |
 | Same, inside the Nix build sandbox (no network, no HOME) | aarch64-darwin and aarch64-linux (Pi) | **pass** (`nix flake check`) | `nix build .#ebuddy` |
 | `nix flake check` (build and tests, clippy `-D warnings`, rustfmt) | aarch64-darwin | **all checks passed** | `nix flake check` |
-| Mod tests (`claude plugin test`, core and model stubbed) | Claude Code 2.1.332 | **11 passed** | `claude plugin test adapters/claude-code` |
+| Mod tests (`claude plugin test`, core and model stubbed) | Claude Code 2.1.337 | **31 passed** | `claude plugin test adapters/claude-code` |
 | Mod type-check and validation | `tsc` strict, `claude plugin validate` | **clean, validation passed** | see docs/DEVELOPMENT.md |
 | End to end against real Claude Code (`claude -p`, haiku) | **Nix packages** (installed path): **17/17 PASS**, including review mode and a core-run provider | `tests/e2e/claude-code.sh` (`MOD_DIR=` for the package) |
 | Interactive Claude Code (TUI), driven through a separate Rex session with a throwaway data directory | Claude Code 2.1.332, source mod and Nix packages | **pass**, see "Interactive session" below | manual, recorded below |

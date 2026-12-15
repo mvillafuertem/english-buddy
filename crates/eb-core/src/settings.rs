@@ -3,8 +3,8 @@
 //! stays in the store and comes back if the language is added again.
 
 use eb_domain::{
-    AssistanceLevel, GlossaryEntry, InputLanguage, LanguageTag, LearningLanguage, ProviderKind,
-    TransformMode,
+    AssistanceLevel, GlossaryEntry, InputLanguage, LanguageTag, LearningLanguage, ModeSource,
+    ProviderKind, TransformMode, is_project_root,
 };
 
 use crate::engine::{CoreError, CoreResult, Engine};
@@ -47,6 +47,34 @@ pub const KEYS: &[(&str, &str)] = &[
 ];
 
 impl Engine {
+    /// Sets (`Some`) or clears (`None`) the mode of the project rooted at
+    /// `root`. It is stored in the user's profile, never in the project
+    /// (ADR-0003).
+    pub fn set_project_mode(
+        &mut self,
+        root: &str,
+        mode: Option<TransformMode>,
+    ) -> CoreResult<String> {
+        if !is_project_root(root) {
+            return Err(CoreError::Invalid(
+                "the project must be an absolute path".into(),
+            ));
+        }
+        let mut p = self.profile().clone();
+        let msg = match mode {
+            Some(mode) => {
+                p.project_modes.insert(root.to_owned(), mode);
+                format!("Mode for this project: {}.", mode_name(mode))
+            }
+            None => {
+                p.project_modes.remove(root);
+                "This project no longer sets a mode.".to_owned()
+            }
+        };
+        self.set_profile(p)?;
+        Ok(msg)
+    }
+
     pub fn set(&mut self, key: &str, value: &str) -> CoreResult<String> {
         let mut p = self.profile().clone();
         let value = value.trim();
@@ -273,6 +301,16 @@ fn on_off(s: &str) -> CoreResult<bool> {
 fn enum_value<T: serde::de::DeserializeOwned>(s: &str) -> CoreResult<T> {
     serde_json::from_value(serde_json::Value::String(s.replace('-', "_")))
         .map_err(|_| CoreError::Invalid(format!("invalid value `{s}`")))
+}
+
+/// The level a mode comes from, as `/buddy mode` and `/buddy status` name it.
+pub fn source_name(source: ModeSource) -> &'static str {
+    match source {
+        ModeSource::Session => "this session",
+        ModeSource::Project => "this project",
+        ModeSource::User => "your user settings",
+        ModeSource::Profile => "English Buddy's setting",
+    }
 }
 
 pub fn mode_name(m: TransformMode) -> &'static str {

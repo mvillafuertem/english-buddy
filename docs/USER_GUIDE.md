@@ -64,7 +64,7 @@ If English Buddy itself cannot run (the `ebuddy` binary is missing or fails), yo
 | Command | What it does |
 |---|---|
 | `/buddy diff` | the original, the rewrite, the diff and explanations |
-| `/buddy mode auto` · `review` · `off` | rewrite and send · send your original and show corrections · do nothing |
+| `/buddy mode auto` · `review` · `off` | rewrite and send · send your original and show corrections · do nothing, for this session (see [Modes](#modes)) |
 | `/buddy progress [lang]` | progress per learning language |
 | `/buddy explain` | your most frequent recent mistakes |
 | `/buddy challenge [kind] [topic]` | an exercise (free_writing, translation, rewriting, grammar, vocabulary, professional, conversation, reading) |
@@ -79,6 +79,25 @@ While you type, the typeahead may offer English Buddy rows. They come from your 
 Prompts sent by scripts (`claude -p`, SDK hosts) are left untouched unless you run `ebuddy set scripted_prompts on`. Slash commands are never rewritten.
 
 `/buddy` output is shown to you only; Claude never reads it. Claude Code still records the command line itself, so English Buddy trims it to `/buddy <subcommand>`: what you type after `/buddy answer` or `/buddy set` never reaches the conversation. `/buddy answer` repeats your answer in its output so you can still see it.
+
+## Modes
+
+The mode decides what happens to a prompt: `auto` rewrites it and sends the rewrite, `review` sends your original and shows the corrections afterwards, and `off` does nothing at all (no model call, nothing stored).
+
+Like Claude Code's own settings, the mode can be set at several levels, and the most specific one wins:
+
+| Level | Set with | Applies to |
+|---|---|---|
+| Session | `/buddy mode off` | this session only |
+| Project | `/buddy mode off --project` | every session in this project (its root folder) |
+| User | `/config` → English Buddy → Mode | every project |
+| English Buddy | `/buddy set mode off` | everywhere, and the `ebuddy` CLI; `auto` unless you change it |
+
+`default` clears a level: `/buddy mode default`, `/buddy mode default --project`, or `default` in `/config`. `/buddy mode` on its own shows the mode in force, which level it comes from and every level. `/buddy status` names the level as well.
+
+For example, to practise everywhere except work repositories, leave the user level at `auto` and run `/buddy mode off --project` once in each work repository. To practise only where you choose, set the user level to `off` and run `/buddy mode auto --project` where you want it.
+
+A project's mode is kept in your English Buddy data (`profile.json`), never in the repository. Claude Code does not let a repository configure a mod, and English Buddy follows the same rule (ADR-0003).
 
 ## Colours
 

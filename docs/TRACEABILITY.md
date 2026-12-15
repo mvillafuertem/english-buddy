@@ -4,7 +4,7 @@ Requirement → acceptance test → where the test lives → status. Status foll
 
 Test locations (all paths from the repository root):
 - **C** crate tests: unit tests in `crates/<crate>/src/*.rs` (`#[cfg(test)]`), and the core's integration tests `crates/eb-core/tests/pipeline.rs` (written below as `pipeline.rs::<fn>`) and `crates/eb-core/tests/rpc.rs` (`rpc.rs::<fn>`). There is no separate CLI integration suite (`apps/ebuddy/tests/` does not exist); the RPC contract is tested in-process through `eb_core::rpc::handle`.
-- **M** mod tests: `adapters/claude-code/tests/english-buddy.test.tsx` (27 tests), run with `claude plugin test adapters/claude-code` (core and model stubbed). Tests are quoted by name.
+- **M** mod tests: `adapters/claude-code/tests/english-buddy.test.tsx` (31 tests), run with `claude plugin test adapters/claude-code` (core and model stubbed). Tests are quoted by name.
 - **E** end to end: `tests/e2e/claude-code.sh` (`claude -p --plugin-dir`, model `haiku`, `scripted_prompts on`), 17 checks.
 - **S** security: `tests/security/run.sh` (inside `nix develop`), 12 checks; `nix flake check` (build, tests, clippy, fmt).
 - **R** document review.
@@ -30,6 +30,7 @@ Status values (as in `docs/TEST_RESULTS.md`): **Verified** (an automated test pa
 | FR-013 | Fail open | AT-033, AT-029 | `pipeline.rs::provider_failure_and_garbage_fail_safe_at_029`; M `a core error is reported, not thrown` (commands only) | Verified (mod test and interactive fault injection) |
 | FR-014 | Hard deadline on the hold | AT-033, AT-036 | Interactive (timeout 100 ms) | Verified (`provider.timeout_ms`, default 8,000 ms, on `$.model.complete`; 15 s per `$.process.run`) |
 | FR-015 | Every decision visible | AT-020, AT-003 | `rpc.rs::status_reports_no_telemetry_and_destination_at_019_020`; E `ebuddy last` checks; band in `adapters/claude-code/hooks/format.ts` | Verified for `status` and `/buddy diff`; band Implemented, untested (interactive) |
+| FR-016 | Mode levels (session, project, user, English Buddy) | AT-051 | `profile.rs::the_most_specific_mode_level_wins_like_claude_code_settings`; `pipeline.rs::a_project_mode_applies_only_inside_its_project_at_051`; `rpc.rs::mode_levels_follow_claude_code_settings_at_051`; M `/buddy mode sets this session only …`, `/buddy mode --project …`, `the user level comes from /config …` | Verified (crate and mod tests; the `pluginConfigs` scopes checked with a probe mod, ADR-0003) |
 | FR-020 | Personal dictionary | AT-007 | `crates/eb-text/src/variants.rs::dictionary_maps_other_variant_to_target` | Verified (variant rules; personal entries interactive) |
 | FR-021 | Typeahead from memory | AT-006 | Interactive | Verified |
 | FR-022 | Ghost text on empty box | AT-007 | M `a due review is offered once as ghost text after an answered turn (FR-022)` | Verified (mod test and interactive) |

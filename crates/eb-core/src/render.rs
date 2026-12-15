@@ -5,20 +5,26 @@ use std::fmt::Write as _;
 
 use eb_domain::{
     Assessment, ConceptStats, Confidence, Decision, Exercise, Finding, LanguageProgress,
-    TransformOutcome,
+    ModeLayers, TransformMode, TransformOutcome,
 };
 use eb_providers::CapabilityRow;
 
 use crate::engine::Engine;
-use crate::settings::{level_name, mode_name};
+use crate::settings::{level_name, mode_name, source_name};
 
-pub fn status(engine: &Engine) -> String {
+pub fn status(engine: &Engine, layers: &ModeLayers) -> String {
     let p = engine.profile();
     let l = &p.languages;
     let info = engine.provider_info();
+    let (mode, source) = p.effective_mode(layers);
     let mut s = String::new();
     let _ = writeln!(s, "English Buddy {}", env!("CARGO_PKG_VERSION"));
-    let _ = writeln!(s, "Mode:            {}", mode_name(p.mode));
+    let _ = writeln!(
+        s,
+        "Mode:            {} · {}",
+        mode_name(mode),
+        source_name(source)
+    );
     let _ = writeln!(s, "Writing target:  {}", l.writing_target.english_name());
     let _ = writeln!(s, "Explanations in: {}", l.explanation.english_name());
     let _ = writeln!(s, "Interface:       {}", l.ui);
@@ -89,6 +95,55 @@ pub fn status(engine: &Engine) -> String {
         );
     }
     s
+}
+
+/// `/buddy mode` with no value: the mode in force and every level, most
+/// specific first, each with where it is changed (ADR-0003).
+pub fn mode(engine: &Engine, layers: &ModeLayers) -> String {
+    let p = engine.profile();
+    let (mode, source) = p.effective_mode(layers);
+    let project = layers
+        .project
+        .as_ref()
+        .and_then(|root| p.project_modes.get(root).copied());
+    let level = |m: Option<TransformMode>| m.map_or("not set", short_mode);
+    let mut s = String::new();
+    let _ = writeln!(
+        s,
+        "Mode in force:  {} · {}",
+        mode_name(mode),
+        source_name(source)
+    );
+    let _ = writeln!(s);
+    let _ = writeln!(
+        s,
+        "Session:        {} (/buddy mode <mode>)",
+        level(layers.session)
+    );
+    let _ = writeln!(
+        s,
+        "Project:        {} (/buddy mode <mode> --project)",
+        level(project)
+    );
+    let _ = writeln!(
+        s,
+        "User:           {} (/config → English Buddy → Mode)",
+        level(layers.user)
+    );
+    let _ = write!(
+        s,
+        "English Buddy:  {} (/buddy set mode <mode>)",
+        short_mode(p.mode)
+    );
+    s
+}
+
+fn short_mode(m: TransformMode) -> &'static str {
+    match m {
+        TransformMode::Auto => "auto",
+        TransformMode::Review => "review",
+        TransformMode::Off => "off",
+    }
 }
 
 pub fn outcome(o: Option<&TransformOutcome>) -> String {

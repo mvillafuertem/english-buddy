@@ -12,7 +12,7 @@ What data exists, where it goes, where it rests, and for how long. Every flow he
 | D4 | Findings | Provider / local rules | inside the outcome in `transforms` (fragments only if `store_text`; ≤ 500 characters each) | 90 days | fragments, if `store_text` |
 | D5 | Concept stats, totals | `eb-learning` | `concepts`, `totals` | until deletion (aggregates) | last example and correction, if `store_text` |
 | D6 | Exercises, attempts | Provider / offline | `exercises`, `attempts` | 90 days (attempts) | answers |
-| D7 | Profile | User | `profile.json` | until deletion | glossary, notes |
+| D7 | Profile | User | `profile.json` | until deletion | glossary, notes, root paths of projects given a mode (`project_modes`) |
 | D8 | Provider key | User | env var or Keychain item `english-buddy` (never written by us) | user-managed | no |
 | D9 | Mod state | Mod | atoms for the band summary, its hidden flag and the current exercise id; the dictionary and the ghost-text flag in module memory | session | dictionary entries |
 | D10 | Diagnostics | Binary, mod | stderr, Claude Code debug log | Claude Code's | **no** (classes, codes only) |

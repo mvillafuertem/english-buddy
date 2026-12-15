@@ -50,9 +50,9 @@ The destination is named briefly so the line fits 80 columns: `via Claude Code` 
 
 | Command | Effect |
 |---|---|
-| `/buddy status` | Mode, languages (target, explanations, interface, input, learning), active context, provider with model and destination, whether prompt text leaves the device, data dir, whether prompt text is stored and for how many days, telemetry: none. A cost note for `host` and the host version check are Planned |
+| `/buddy status` | Mode and the level it comes from, languages (target, explanations, interface, input, learning), active context, provider with model and destination, whether prompt text leaves the device, data dir, whether prompt text is stored and for how many days, telemetry: none. A cost note for `host` and the host version check are Planned |
 | `/buddy diff` | The last outcome: original, submitted text, word diff, findings with explanations. If `store_text` is off: findings only. An `n`-th-last argument is Planned |
-| `/buddy mode auto\|review\|off` | Sets the mode and prints a confirmation |
+| `/buddy mode [auto\|review\|off\|default] [--project]` | Sets the mode for this session, or with `--project` for the session's project; `default` clears that level. With no value it shows the mode in force, its level and every level (FR-016, ADR-0003) |
 | `/buddy set <key> <value>` | Changes one setting (`ebuddy set keys` lists them: target, explain, ui, input, learn, unlearn, pause, resume, assistance, mode, context, glossary, store_text, retention_days, scripted_prompts, model, min_confidence, …). `provider` and `base_url` are refused here (CLI only, SEC-13). A `/buddy lang …` family (`LANGUAGE_PROFILES.md` §4) is not implemented; `set` covers it |
 | `/buddy context <id>\|none` | Switches professional context (contexts are added with `ebuddy context add <file>`) |
 | `/buddy progress [<lang>]` | Per-language progress: words, confidence, rates, top concepts, due reviews, recommendation with reason, rough level. `--context` is Planned |

@@ -46,14 +46,14 @@ Directories are created with mode 0700 and files with 0600. The directory holds 
 
 ## Methods
 
-Display methods (`status`, `last`, `progress.get`, `explain.recent`, `capabilities`, `mode.set`, `challenge.*`) accept `"format": "text"`. With it they also return `{ "text": string }`, rendered by the core, so the CLI and every adapter show the same wording and the same disclosure of where text goes.
+Display methods (`status`, `last`, `progress.get`, `explain.recent`, `capabilities`, `mode.get`, `mode.set`, `challenge.*`) accept `"format": "text"`. With it they also return `{ "text": string }`, rendered by the core, so the CLI and every adapter show the same wording and the same disclosure of where text goes.
 
 ### Transformation (host-delegated provider: two phases)
 
 Used when `profile.provider.kind = "host"`: the core never holds credentials, and the adapter runs the model call.
 
 **`transform.prepare`**
-- `params`: `{ "text": string, "origin": "user" | "sdk" }`. Prompts with origin `sdk` (`claude -p`, SDK hosts) are skipped unless `scripted_prompts` is on in the profile.
+- `params`: `{ "text": string, "origin": "user" | "sdk", "layers"?: ModeLayers }`. Prompts with origin `sdk` (`claude -p`, SDK hosts) are skipped unless `scripted_prompts` is on in the profile. The mode in force comes from `layers` (see Mode levels).
 - `result`: one of
   - `{ "action": "skip", "outcome": TransformOutcome }`. The decision is `skipped`: no model call is made, and the adapter submits `outcome.submit`.
   - `{ "action": "complete", "request": ModelRequest, "pending": Pending }`. Only with the `host` provider: the adapter runs `request` and calls `transform.finish`.
@@ -80,8 +80,8 @@ Used when `profile.provider.kind = "host"`: the core never holds credentials, an
 ### Learning
 
 **`progress.get`**
-- `params`: `{ "language"?: tag }`
-- `result`: `{ "languages": [LanguageProgress] }`. Each language is reported separately; none is merged.
+- `params`: `{ "language"?: tag, "layers"?: ModeLayers }`
+- `result`: `{ "languages": [LanguageProgress], "mode": TransformMode }`, `mode` being the mode in force. Each language is reported separately; none is merged.
 
 **`explain.recent`**
 - `params`: `{ "limit"?: u32 }`
@@ -106,7 +106,8 @@ Used when `profile.provider.kind = "host"`: the core never holds credentials, an
 ### Profile and data
 
 **`status`**
-- `result`: `{ "version": string, "mode": TransformMode, "provider": ProviderInfo, "languages": LanguageSettings, "active_context": string | null, "data_dir": string, "store_text": bool, "telemetry": false }`
+- `params`: `{ "layers"?: ModeLayers }`
+- `result`: `{ "version": string, "mode": TransformMode, "mode_source": ModeSource, "provider": ProviderInfo, "languages": LanguageSettings, "active_context": string | null, "data_dir": string, "store_text": bool, "telemetry": false }`
 
 **`profile.get`**
 - `result`: `Profile`
@@ -116,9 +117,16 @@ Used when `profile.provider.kind = "host"`: the core never holds credentials, an
 - `result`: `{ "text": string }`, a confirmation message.
 - The keys are those of `ebuddy set` (`eb-core::settings::KEYS`). `provider` and `base_url` are refused over RPC: where text is sent can only be changed from the CLI, so an adapter can never redirect prompts or credentials (SEC-13).
 
+**`mode.get`**
+- `params`: `{ "layers"?: ModeLayers }`
+- `result`: `{ "mode": TransformMode, "source": ModeSource, "session": TransformMode | null, "project": TransformMode | null, "user": TransformMode | null, "profile": TransformMode }`
+
 **`mode.set`**
-- `params`: `{ "mode": TransformMode }`
-- `result`: `{ "mode": … }`
+- `params`: `{ "mode": TransformMode | "default", "scope"?: "profile" | "project", "project"?: string }`
+- `scope` `profile` (the default) sets English Buddy's own mode; `default` is refused there. `scope` `project` sets the mode of the project rooted at `project`, an absolute path of at most 4,096 bytes, or clears it with `default`. A relative path is `invalid_params`.
+- `result`: `{ "mode": TransformMode | null }`
+
+**Mode levels (ADR-0003).** `ModeLayers = { "session"?: TransformMode, "project"?: string, "user"?: TransformMode }`: the levels only the adapter knows. The mode in force is the first that sets one: `session`, the profile's mode for `project`, `user`, then the profile's own `mode`. `ModeSource` is `"session" | "project" | "user" | "profile"`. A request without `layers` gets the profile's own mode, as before.
 
 **`capabilities`**
 - `params`: `{ "language"?: tag }`

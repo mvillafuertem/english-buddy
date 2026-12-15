@@ -20,6 +20,18 @@
         "catppuccin-mocha"
       ],
       "default": "theme"
+    },
+    "mode": {
+      "type": "string",
+      "title": "Mode",
+      "description": "What happens to your prompts in every project: auto rewrites and sends, review sends your original and shows corrections, off does nothing. default leaves it to English Buddy's own setting. /buddy mode changes one session, /buddy mode … --project one project.",
+      "options": [
+        "default",
+        "auto",
+        "review",
+        "off"
+      ],
+      "default": "default"
     }
   }
 }

@@ -195,9 +195,15 @@ fn run(cli: Cli) -> Result<(), CoreError> {
                 serde_json::from_value(serde_json::Value::String(provider.clone()))
                     .map_err(|_| CoreError::Invalid(format!("unknown provider `{provider}`")))?;
             engine.set_profile(p)?;
-            println!("{}", render::status(&engine));
+            println!(
+                "{}",
+                render::status(&engine, &eb_domain::ModeLayers::default())
+            );
         }
-        Command::Status => println!("{}", render::status(&engine)),
+        Command::Status => println!(
+            "{}",
+            render::status(&engine, &eb_domain::ModeLayers::default())
+        ),
         Command::Set { key, value } if key == "keys" || value.is_empty() => {
             for (k, help) in eb_core::settings::KEYS {
                 println!("{k:<16} {help}");
