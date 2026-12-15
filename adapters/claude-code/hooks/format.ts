@@ -33,7 +33,7 @@ export function bandText(s: BandSummary): string {
   const route = s.from && s.from !== s.target ? `${s.from} → ${s.target}` : s.target
   switch (s.decision) {
     case 'rewritten':
-      return `Buddy: ${route}, ${plural(s.changes, 'change')}${where(s)} · /buddy diff`
+      return `Buddy: ${route}, ${plural(s.changes, 'change')}${where(s)}`
     case 'unchanged':
       return `Buddy: no changes needed (${route})`
     case 'original_kept':
@@ -44,7 +44,7 @@ export function bandText(s: BandSummary): string {
 }
 
 // The band is one line above the prompt, so the destination is named briefly;
-// `/buddy diff` and `ebuddy status` give the full text.
+// the band's diff button, `/buddy diff` and `ebuddy status` give the full text.
 function where(s: BandSummary): string {
   if (s.provider === 'host') return ' · via Claude Code'
   if (!s.destination) return ''

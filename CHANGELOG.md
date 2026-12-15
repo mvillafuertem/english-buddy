@@ -4,6 +4,10 @@ All notable changes to English Buddy are documented here. The format follows [Ke
 
 ## [Unreleased]
 
+### Changed
+
+- **The band's buttons look like buttons again.** The terminal draws `[ diff ] [ Hide ]` instead of `d: diff h: Hide`; `d` and `h` still press them once the band has the focus. The line no longer ends in `· /buddy diff`, which the diff button replaces and which left no room for the buttons on an 80-column terminal.
+
 ## [0.2.1] - 2026-12-15
 
 ### Added

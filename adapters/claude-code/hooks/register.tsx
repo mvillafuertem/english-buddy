@@ -381,10 +381,9 @@ export const register: Register = (on, options) => {
     const diff = await read($, bandDiff)
     const ui = $.ui.resolve(e)
     const { Box, Button, Text } = ui
-    // Plain buttons draw their key on the terminal ("d: diff"); the key
-    // presses them once the band has the focus (ctrl+x tab, or a click).
-    // diff opens and closes; its label stays short so the line fits 80
-    // columns.
+    // The terminal draws the buttons as `[ diff ] [ Hide ]`; d and h press
+    // them once the band has the focus (ctrl+x tab, or a click). diff opens
+    // and closes.
     const toggleDiff = async () => {
       if ((await read($, bandDiff)) !== null) return update($, bandDiff, () => null)
       const r = await rpc<{ text: string }>($, 'last', { format: 'text' })
@@ -398,9 +397,9 @@ export const register: Register = (on, options) => {
       <Box flexDirection="column">
         <Box flexDirection="row">
           <Text dimColor>{bandText(summary)} </Text>
-          <Button key="diff" label="diff" hotkey="d" plain onPress={toggleDiff} />
+          <Button key="diff" label="diff" hotkey="d" onPress={toggleDiff} />
           <Text> </Text>
-          <Button key="hide" label="Hide" hotkey="h" plain onPress={hide} />
+          <Button key="hide" label="Hide" hotkey="h" onPress={hide} />
         </Box>
         {diff === null ? null : outputTree(ui, diff)}
       </Box>

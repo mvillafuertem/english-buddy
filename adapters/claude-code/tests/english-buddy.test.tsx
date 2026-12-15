@@ -298,9 +298,10 @@ test('the band names the destination briefly so it fits on one line', async () =
   const api = bandText({ ...base, remote: true, provider: 'anthropic', destination: 'api.anthropic.com' })
   const local = bandText({ ...base, remote: false, provider: 'openai_compatible', destination: '127.0.0.1:11434' })
   // t h e n
-  expect(host).toBe('Buddy: es → en-GB, 3 changes · via Claude Code · /buddy diff')
-  // Room for the diff and Hide buttons on an 80-column terminal.
-  expect(host.length).toBeLessThanOrEqual(62)
+  expect(host).toBe('Buddy: es → en-GB, 3 changes · via Claude Code')
+  // Room for ` [ diff ] [ Hide ]` and the engine's ` [-]` on an 80-column
+  // terminal.
+  expect(host.length).toBeLessThanOrEqual(58)
   expect(api).toContain('sent to api.anthropic.com')
   expect(local).toContain('127.0.0.1:11434, nothing left this device')
 })
