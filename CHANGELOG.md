@@ -4,6 +4,8 @@ All notable changes to English Buddy are documented here. The format follows [Ke
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-15
+
 ### Added
 
 - **The band has a diff button.** `d: diff` opens the last prompt's diff under the band's line, drawn as `/buddy diff` draws it, and closes it again. It stays out of the conversation, so the model never sees it. `Hide` becomes `h: Hide`. Click a button, or press `ctrl+x tab` to reach the band and then its key. A new prompt closes the diff.
@@ -95,6 +97,7 @@ First release candidate. Not published separately: the public history starts at 
 
 Known limits: see the README status table and docs/ROADMAP.md.
 
-[Unreleased]: https://github.com/mvillafuertem/english-buddy/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/mvillafuertem/english-buddy/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/mvillafuertem/english-buddy/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/mvillafuertem/english-buddy/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/mvillafuertem/english-buddy/releases/tag/v0.1.2

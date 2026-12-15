@@ -228,7 +228,7 @@ checksum = "92773504d58c093f6de2459af4af33faa518c13451eb8f2b5698ed3d36e7c813"
 
 [[package]]
 name = "eb-core"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "eb-domain",
  "eb-learning",
@@ -243,7 +243,7 @@ dependencies = [
 
 [[package]]
 name = "eb-domain"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -252,7 +252,7 @@ dependencies = [
 
 [[package]]
 name = "eb-learning"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "eb-domain",
  "serde",
@@ -262,7 +262,7 @@ dependencies = [
 
 [[package]]
 name = "eb-providers"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "eb-domain",
  "serde",
@@ -273,7 +273,7 @@ dependencies = [
 
 [[package]]
 name = "eb-storage"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "eb-domain",
  "rusqlite",
@@ -285,7 +285,7 @@ dependencies = [
 
 [[package]]
 name = "eb-text"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "eb-domain",
  "serde",
@@ -295,7 +295,7 @@ dependencies = [
 
 [[package]]
 name = "ebuddy"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "clap",
  "eb-core",

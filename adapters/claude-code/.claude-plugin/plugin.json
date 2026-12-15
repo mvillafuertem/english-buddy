@@ -1,6 +1,6 @@
 {
   "name": "english-buddy",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Rewrites prompts into your writing language before Claude reads them, shows the diff, and helps you learn from your mistakes.",
   "types": "./types/index.d.ts",
   "license": "MIT OR Apache-2.0",
