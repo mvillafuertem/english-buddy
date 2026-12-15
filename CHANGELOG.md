@@ -4,6 +4,8 @@ All notable changes to English Buddy are documented here. The format follows [Ke
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-15
+
 ### Added
 
 - **The mode has levels, like Claude Code's settings.** `/buddy mode off` used to turn English Buddy off in every session and project. Now the most specific level wins: this session (`/buddy mode <mode>`), this project (`/buddy mode <mode> --project`), the user (`/config` → English Buddy → Mode, a new mod option), then English Buddy's own setting (`/buddy set mode`, `ebuddy set mode`). `default` clears a level, and `/buddy mode` with no value shows every level. A project's mode is kept in your data, never in the repository: Claude Code ignores a mod's options in project settings, and English Buddy follows the same rule (ADR-0003).
@@ -89,5 +91,6 @@ First release candidate. Not published separately: the public history starts at 
 
 Known limits: see the README status table and docs/ROADMAP.md.
 
-[Unreleased]: https://github.com/mvillafuertem/english-buddy/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/mvillafuertem/english-buddy/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/mvillafuertem/english-buddy/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/mvillafuertem/english-buddy/releases/tag/v0.1.2
