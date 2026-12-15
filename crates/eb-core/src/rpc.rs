@@ -208,19 +208,24 @@ fn dispatch(
                     ));
                 }
             };
+            // Every answer names the mode in force, so an adapter can stay
+            // silent while English Buddy is off (FR-011).
+            let (mode, _) = engine.profile().effective_mode(&p.layers);
             // With a provider the core runs itself, the core does the whole
             // transformation here, so the host never sends the text anywhere
             // else and the outcome names the provider that really ran.
             if !engine.is_host_delegated() {
                 let outcome = engine.transform_run_from(&p.text, origin, &p.layers, now)?;
-                return Ok(json!({ "action": "done", "outcome": outcome }));
+                return Ok(json!({ "action": "done", "outcome": outcome, "mode": mode }));
             }
             Ok(
                 match engine.transform_prepare_from(&p.text, origin, &p.layers, now)? {
-                    Prepared::Skip(outcome) => json!({ "action": "skip", "outcome": outcome }),
-                    Prepared::Complete { request, pending } => {
-                        json!({ "action": "complete", "request": request, "pending": pending })
+                    Prepared::Skip(outcome) => {
+                        json!({ "action": "skip", "outcome": outcome, "mode": mode })
                     }
+                    Prepared::Complete { request, pending } => json!({
+                        "action": "complete", "request": request, "pending": pending, "mode": mode
+                    }),
                 },
             )
         }

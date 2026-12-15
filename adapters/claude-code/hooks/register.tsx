@@ -46,9 +46,10 @@ async function modeLayers($: EngineInterface, user: Mode | undefined): Promise<L
 // triggers and other plugins' prompts pass through untouched (AT-023).
 const ELIGIBLE_ORIGINS = new Set(['composer', 'bridge', 'sdk'])
 
-type Prepared =
+type Prepared = { mode?: Mode } & (
   | { action: 'complete'; request: ModelRequest; pending: { mode: string } & Record<string, unknown> }
   | { action: 'skip' | 'done'; outcome: Outcome }
+)
 
 type Dictionary = Map<string, { to: string; note: string }>
 
@@ -57,6 +58,16 @@ type Dictionary = Map<string, { to: string; note: string }>
 let dictionary: Dictionary = new Map()
 let reviewOffered = false
 let coreFailureToasted = false
+
+// The mode in force as last reported by the core: at session start, with
+// every prompt and after /buddy mode or /buddy set. While it is `off` the mod
+// shows nothing: no band and no typeahead (FR-011, UX-13).
+let modeInForce: Mode | null = null
+
+async function refreshMode($: EngineInterface, user: Mode | undefined): Promise<void> {
+  const r = await rpc<{ mode: Mode }>($, 'mode.get', { layers: await modeLayers($, user) })
+  if (r.ok) modeInForce = r.result.mode
+}
 
 // The core could not be reached or answered nonsense (missing binary, crash,
 // garbage). The prompt is still sent unchanged (fail open); the person is
@@ -240,6 +251,7 @@ export const register: Register = (on, options) => {
       argumentHint: '[status|diff|mode|progress|explain|challenge|answer|set|context|capabilities|export|delete]',
     })
     void refreshDictionary($)
+    void refreshMode($, userMode)
     return started
   })
 
@@ -252,6 +264,12 @@ export const register: Register = (on, options) => {
       return next(e)
     }
     const p = prep.result
+    if (p.mode) modeInForce = p.mode
+    if (p.mode === 'off') {
+      // Off means nothing happens, visibly too: no band for this prompt.
+      await update($, last, () => null)
+      return next(e)
+    }
     if (p.action === 'complete' && p.pending.mode === 'review') {
       // Review mode never holds the submission: the original goes now and
       // the corrections arrive in the band when the analysis finishes.
@@ -321,6 +339,7 @@ export const register: Register = (on, options) => {
 
   on('prompt.autocomplete', async ($, e, next) => {
     const base = await next(e)
+    if (modeInForce === 'off') return base
     const word = e.token.replace(/^[^\p{L}]+|[^\p{L}'’-]+$/gu, '')
     const hit = word ? dictionary.get(word.toLowerCase()) : undefined
     if (!hit) return base
@@ -420,8 +439,13 @@ async function runBuddy($: EngineInterface, args: string, userMode: Mode | undef
       const value = values[0] ?? ''
       if (values.length === 0 && !isProject) return text('mode.get', { layers: await modeLayers($, userMode) })
       if (values.length !== 1 || !(MODES.includes(value) || value === 'default')) return MODE_USAGE
-      if (isProject) return text('mode.set', { mode: value, scope: 'project', project: await $.session.root() })
+      if (isProject) {
+        const out = await text('mode.set', { mode: value, scope: 'project', project: await $.session.root() })
+        await refreshMode($, userMode)
+        return out
+      }
       await update($, sessionMode, () => (value === 'default' ? null : (value as Mode)))
+      await refreshMode($, userMode)
       const done = value === 'default' ? 'This session no longer sets a mode.' : `Mode for this session: ${value}.`
       return `${done}\n\n${await text('mode.get', { layers: await modeLayers($, userMode) })}`
     }
@@ -436,6 +460,7 @@ async function runBuddy($: EngineInterface, args: string, userMode: Mode | undef
       if (!key || value.length === 0) return 'Usage: /buddy set <key> <value>'
       const out = await text('settings.set', { key, value: value.join(' ') })
       await refreshDictionary($)
+      await refreshMode($, userMode)
       return out
     }
     case 'context':

@@ -54,7 +54,7 @@ Used when `profile.provider.kind = "host"`: the core never holds credentials, an
 
 **`transform.prepare`**
 - `params`: `{ "text": string, "origin": "user" | "sdk", "layers"?: ModeLayers }`. Prompts with origin `sdk` (`claude -p`, SDK hosts) are skipped unless `scripted_prompts` is on in the profile. The mode in force comes from `layers` (see Mode levels).
-- `result`: one of
+- `result`: one of the following, each with `"mode": TransformMode`, the mode in force (an adapter shows nothing while it is `off`)
   - `{ "action": "skip", "outcome": TransformOutcome }`. The decision is `skipped`: no model call is made, and the adapter submits `outcome.submit`.
   - `{ "action": "complete", "request": ModelRequest, "pending": Pending }`. Only with the `host` provider: the adapter runs `request` and calls `transform.finish`.
   - `{ "action": "done", "outcome": TransformOutcome }`. With a provider the core runs itself (`anthropic`, `openai_compatible`, `mock`), the core has already done the whole transformation. The adapter submits `outcome.submit`, and the disclosure names the provider that really ran.

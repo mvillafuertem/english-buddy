@@ -4,6 +4,7 @@
 
 import type { On } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
+import type { EngineCall } from 'claude-code/testing'
 import { bandText, DIFF_HEADING, diffSegments, maskBuddyCommandRow, outputBlocks } from '../hooks/format'
 
 type Call = { method: string; params: Record<string, unknown> }
@@ -109,6 +110,39 @@ test('the user level comes from /config (pluginConfigs) (AT-051)', { options: { 
   // t h e n
   expect(prepared(calls)[0]?.layers).toMatchObject({ user: 'review' })
   expect(calls[calls.length - 1]?.params).toMatchObject({ layers: { user: 'review' } })
+})
+
+test('with the mode off English Buddy stays silent: no band, no typeahead (FR-011, UX-13)', async ($, on) => {
+  // g i v e n
+  let mode = 'auto'
+  stubCore(on, c => {
+    if (c.method === 'transform.prepare') return { ...skip, mode }
+    if (c.method === 'suggest.dictionary') return { entries: [{ from: 'teh', to: 'the', note: 'typo' }] }
+    return { mode, text: 'ok' }
+  })
+  on('prompt.submit', (_, e) => ({ text: e.text }))
+  on('prompt.autocomplete', () => ({ suggestions: [] }))
+  const band = async () => {
+    const ui = await $.ui.mount({ plugin: 'english-buddy', surface: 'terminal', component: 'AbovePrompt', props: { hasSurvey: false, isCollapsed: false, isWorking: false } as never })
+    return ui.findAll({ type: 'Text', text: /Buddy/ })
+  }
+  // The engine raises prompt.autocomplete itself; the kit runs it but does not type it on a test's $.
+  const prompt = $.prompt as unknown as { autocomplete: EngineCall<'prompt.autocomplete'> }
+  const typeahead = () => prompt.autocomplete({ text: 'teh', cursor: 3, token: 'teh', start: 0 } as never)
+  // w h e n
+  await $.command.run(buddy('set target en-GB'))
+  await $.prompt.submit(typed('hola'))
+  const bandOn = await band()
+  const typeaheadOn = await typeahead()
+  mode = 'off'
+  await $.prompt.submit(typed('hola otra vez'))
+  const bandOff = await band()
+  const typeaheadOff = await typeahead()
+  // t h e n
+  expect(bandOn.length).toBeGreaterThan(0)
+  expect(typeaheadOn.suggestions.map(s => s.text)).toEqual(['the'])
+  expect(bandOff).toEqual([])
+  expect(typeaheadOff.suggestions).toEqual([])
 })
 
 test('/buddy delete needs --confirm (AT-032)', async ($, on) => {

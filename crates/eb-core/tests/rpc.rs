@@ -215,6 +215,10 @@ fn mode_levels_follow_claude_code_settings_at_051() {
         json!({ "layers": { "project": "/work/api" }, "format": "text" }),
     );
     let status = req("status", json!({ "layers": { "project": "/work/api" } }));
+    let skipped = req(
+        "transform.prepare",
+        json!({ "text": "hola, qué tal estás", "layers": { "project": "/work/api" } }),
+    );
     let cleared = req(
         "mode.set",
         json!({ "mode": "default", "scope": "project", "project": "/work/api" }),
@@ -237,6 +241,7 @@ fn mode_levels_follow_claude_code_settings_at_051() {
     assert!(text.contains("this project"), "{text}");
     assert_eq!(status["result"]["mode"], "off");
     assert_eq!(status["result"]["mode_source"], "project");
+    assert_eq!(skipped["result"]["mode"], "off", "{skipped}");
     assert_eq!(cleared["result"]["mode"], Value::Null, "{cleared}");
     assert_eq!(after["result"]["mode"], "auto");
     assert_eq!(after["result"]["source"], "profile");

@@ -42,7 +42,7 @@ The destination is named briefly so the line fits 80 columns: `via Claude Code` 
 | UX-10 | Typeahead rows appear beneath the engine's own rows, for the token at the cursor, only when the token's letters match a dictionary `from` entry (case-insensitive, whole word; prefix matching is Planned). Row label = the correction in the token's case; description = `English Buddy: <note>`. |
 | UX-11 | Accepting a row writes the correction over the token; ignoring it changes nothing. No row is shown for tokens inside backticks or that look like code (heuristic in the mod: contains `/`, `_`, `.`, `::` or digits); this heuristic is Planned. |
 | UX-12 | Ghost text `/buddy challenge` is offered once per session, after a turn the model answered, when any learning language has due reviews (any assistance level: it points to practice, not to writing help). Claude Code shows it only on an empty box outside a turn; Tab accepts. It is not offered in mode `off` (mod test). It is not offered again after later turns in the same session, which is a deliberate limit on interruptions. |
-| UX-13 | Live assistance is off for learning languages at `independent` or `challenge` level (the core returns an empty dictionary) and in mode `off` (Planned: the mod does not check the mode for typeahead yet). |
+| UX-13 | Live assistance is off for learning languages at `independent` or `challenge` level (the core returns an empty dictionary) and in mode `off`: the mod keeps the mode in force (from session start, every prompt and `/buddy mode`/`/buddy set`) and offers no typeahead while it is `off` (mod test). |
 
 ## 4. `/buddy` commands
 

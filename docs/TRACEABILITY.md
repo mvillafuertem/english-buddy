@@ -4,7 +4,7 @@ Requirement → acceptance test → where the test lives → status. Status foll
 
 Test locations (all paths from the repository root):
 - **C** crate tests: unit tests in `crates/<crate>/src/*.rs` (`#[cfg(test)]`), and the core's integration tests `crates/eb-core/tests/pipeline.rs` (written below as `pipeline.rs::<fn>`) and `crates/eb-core/tests/rpc.rs` (`rpc.rs::<fn>`). There is no separate CLI integration suite (`apps/ebuddy/tests/` does not exist); the RPC contract is tested in-process through `eb_core::rpc::handle`.
-- **M** mod tests: `adapters/claude-code/tests/english-buddy.test.tsx` (31 tests), run with `claude plugin test adapters/claude-code` (core and model stubbed). Tests are quoted by name.
+- **M** mod tests: `adapters/claude-code/tests/english-buddy.test.tsx` (32 tests), run with `claude plugin test adapters/claude-code` (core and model stubbed). Tests are quoted by name.
 - **E** end to end: `tests/e2e/claude-code.sh` (`claude -p --plugin-dir`, model `haiku`, `scripted_prompts on`), 17 checks.
 - **S** security: `tests/security/run.sh` (inside `nix develop`), 12 checks; `nix flake check` (build, tests, clippy, fmt).
 - **R** document review.
@@ -25,7 +25,7 @@ Status values (as in `docs/TEST_RESULTS.md`): **Verified** (an automated test pa
 | FR-008 | Local word diff | AT-003 | `crates/eb-text/src/diff.rs` unit tests | Verified |
 | FR-009 | Local record, `last` | AT-003, AT-032, AT-039 | `crates/eb-storage/src/store.rs::transform_round_trip`; E (`ebuddy last` shows "Rewritten (es → en-GB)") | Verified |
 | FR-010 | Review mode non-blocking | AT-005, AT-045 | `pipeline.rs::modes_review_and_off_at_005`; E "review mode: the original reaches the model unchanged", "review mode: the proposal is recorded for /buddy diff" | Verified (`-p`) |
-| FR-011 | Off mode does nothing | AT-005 | `pipeline.rs::modes_review_and_off_at_005`; E "mode off: the original reaches the model unchanged" | Verified (no model call, nothing stored; one local `transform.prepare` call returns `skip`) |
+| FR-011 | Off mode does nothing | AT-005 | `pipeline.rs::modes_review_and_off_at_005`; M `with the mode off English Buddy stays silent: no band, no typeahead (FR-011, UX-13)`; E "mode off: the original reaches the model unchanged" | Verified (no model call, nothing stored; one local `transform.prepare` call returns `skip`) |
 | FR-012 | Exactly once, no re-entry | AT-004, AT-022, AT-023 | E "exactly one user message", "no recursion", "one turn"; M `a prompt from another plugin is never rewritten (AT-023)` | Verified (`-p`) |
 | FR-013 | Fail open | AT-033, AT-029 | `pipeline.rs::provider_failure_and_garbage_fail_safe_at_029`; M `a core error is reported, not thrown` (commands only) | Verified (mod test and interactive fault injection) |
 | FR-014 | Hard deadline on the hold | AT-033, AT-036 | Interactive (timeout 100 ms) | Verified (`provider.timeout_ms`, default 8,000 ms, on `$.model.complete`; 15 s per `$.process.run`) |
