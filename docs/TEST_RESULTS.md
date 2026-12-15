@@ -6,7 +6,7 @@ Date: 2026-12-14; the Rust, mod and `nix flake check` rows were re-run on 2026-1
 
 | Suite | Where | Result | How to run |
 |---|---|---|---|
-| Rust unit and integration tests | macOS arm64, `nix develop` | **216 passed, 0 failed** (17 suites) | `cargo test --workspace` |
+| Rust unit and integration tests | macOS arm64, `nix develop` | **217 passed, 0 failed** (17 suites) | `cargo test --workspace` |
 | Same, inside the Nix build sandbox (no network, no HOME) | aarch64-darwin and aarch64-linux (Pi) | **pass** (`nix flake check`) | `nix build .#ebuddy` |
 | `nix flake check` (build and tests, clippy `-D warnings`, rustfmt) | aarch64-darwin | **all checks passed** | `nix flake check` |
 | Mod tests (`claude plugin test`, core and model stubbed) | Claude Code 2.1.337 | **36 passed** | `claude plugin test adapters/claude-code` |
@@ -109,6 +109,19 @@ Run on 2026-12-14 in a separate Rex session (not the user's), with a throwaway d
 | Fail open: no `ebuddy` on PATH, an `ebuddy` that prints garbage, a 100 ms model timeout | pass: the original reached the model each time. **Found and fixed:** with no core, nothing told the person; the band and one toast per session now say `English Buddy is not working (…); prompts are sent unchanged` |
 
 Not done here: the Claude Desktop Code tab (it would mean driving the user's own app), and the real Anthropic and OpenAI-compatible endpoints (no keys were used).
+
+## Missing accents (2026-12-15)
+
+Six Spanish prompts written without accents, rewritten into en-GB by haiku through Claude Code 2.1.337 (`claude -p`), before and after rule 7 of the rewrite instructions ("read the text as the writer meant it"). Each cell counts the runs that reached the model; the rest were `the language model did not answer (aborted)` or an unreadable reply, which happened with both versions (3 of 30 runs before, 9 of 30 after, all in back-to-back `claude -p` runs) and not once in 17 further runs with a debug log, so they look like a `claude -p` timing issue rather than the rule.
+
+| Prompt | Meant | Before | After |
+|---|---|---|---|
+| si hazlo asi se ve mas limpio | sí, hazlo | **wrong 4/4** ("if you do it this way…") | **right 10/10** ("Yes, do it this way…") |
+| si lo haces asi se ve mas limpio | if | right 4/4 | right 8/8 |
+| si lo ves avisame | if | right 4/4 | right 5/5 |
+| si, quiero mas cafe | sí | right 5/5 | right 5/5 |
+| tu lo has hecho mejor que yo | tú | right 5/5 | right 5/5 |
+| te gusta el te? | té | right 5/5 | right 5/5 |
 
 ## Concurrency (AT-037)
 

@@ -8,6 +8,10 @@ All notable changes to English Buddy are documented here. The format follows [Ke
 
 - **The band's buttons look like buttons again.** The terminal draws `[ diff ] [ Hide ]` instead of `d: diff h: Hide`; `d` and `h` still press them once the band has the focus. The line no longer ends in `· /buddy diff`, which the diff button replaces and which left no room for the buttons on an 80-column terminal.
 
+### Fixed
+
+- **Missing accents no longer change what a sentence means.** "si hazlo asi se ve mas limpio" (yes, do it like this) reached the assistant as "If you do it like this, it looks cleaner", and its explanation called the meaning unchanged. The model now reads a missing accent as a typing shortcut and lets the grammar decide (an order cannot follow "if"); when two readings with different meanings remain, your original is sent and the reason given. Against haiku, that sentence went from wrong in 4 of 4 runs to right in 10 of 10, and real conditionals stay conditionals. The rule adds about 100 tokens to each rewrite request.
+
 ## [0.2.1] - 2026-12-15
 
 ### Added

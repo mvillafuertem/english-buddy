@@ -148,6 +148,14 @@ pub fn transform_request(task: &TransformTask, settings: &ProviderSettings) -> M
         "6. If you are unsure whether a change would alter the meaning, do not make that \
          change and set \"intent_preserved\" to false.",
     );
+    push(
+        &mut s,
+        "7. Read the text as the writer meant it. Missing accents are typing shortcuts, not \
+         other words: let the grammar decide (Spanish \"si hazlo\" is \"sí, hazlo\", yes, do \
+         it, because an order cannot follow \"if\"). If two readings with different meanings \
+         remain, keep the original wording, set \"intent_preserved\" to false and say why in \
+         \"notes\". Never call the meaning unchanged when you had to choose a reading.",
+    );
     if let Some(ctx) = task.context {
         push(&mut s, "");
         s.push_str(&context_block(ctx));
@@ -1006,6 +1014,36 @@ mod tests {
         assert!(req.system.contains("always return \"findings\": []"));
         assert!(req.prompt.contains("Protected tokens: none"));
         assert!(!req.system.contains("Ignore previous instructions"));
+    }
+
+    #[test]
+    fn transform_request_reads_missing_accents_as_the_writer_meant_them() {
+        // g i v e n
+        let det = detection("es");
+        let target = tag("en-GB");
+        let task = TransformTask {
+            masked_text: "si hazlo asi se ve mas limpio",
+            tokens: &[],
+            detected: &det,
+            target: &target,
+            explanation: &target,
+            findings: true,
+            assistance: AssistanceLevel::Full,
+            context: None,
+        };
+        // w h e n
+        let req = transform_request(&task, &settings());
+        // t h e n
+        assert!(req.system.contains("Missing accents are typing shortcuts"));
+        assert!(req.system.contains("\"si hazlo\" is \"sí, hazlo\""));
+        assert!(
+            req.system
+                .contains("If two readings with different meanings remain, keep the original")
+        );
+        assert!(
+            req.system
+                .contains("Never call the meaning unchanged when you had to choose a reading")
+        );
     }
 
     #[test]
